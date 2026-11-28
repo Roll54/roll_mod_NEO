@@ -19,7 +19,23 @@ public final class TeiLdlibBounds {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        if (ModList.get().isLoaded("tei")) event.enqueueWork(Tei::register);
+        if (!ModList.get().isLoaded("tei")) return;
+        event.enqueueWork(Tei::register);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.bus.api.EventPriority.HIGHEST, TeiLdlibBounds::clearDepthForTei);
+    }
+
+    /**
+     * TEI draws its item list after the screen ({@code ScreenEvent.Render.Post}). An LdLib screen leaves the depth buffer
+     * filled across the whole screen by its screen-sized root, at a depth above where items are drawn, so TEI's items
+     * failed the depth test and were invisible (still there to hover and click) while its flat text and arrows showed.
+     * Clearing depth right before TEI draws, on LdLib screens only, lets them show.
+     */
+    private static void clearDepthForTei(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post event) {
+        if (!LdlibScreenBounds.isLdlib(event.getScreen())) return;
+        event.getGuiGraphics().flush();
+        com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,
+                net.minecraft.client.Minecraft.ON_OSX);
     }
 
     /** Kept apart so TEI's classes are only resolved with TEI loaded. */
