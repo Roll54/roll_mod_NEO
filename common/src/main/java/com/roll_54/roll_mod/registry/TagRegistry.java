@@ -50,6 +50,11 @@ public class TagRegistry {
      * registered, so its slot filter cannot resolve a DeferredHolder.
      */
     public static final TagKey<Item> HERBICIDES = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "herbicides"));
+    /**
+     * What the EV Greenhouse's soil slot accepts: soils and the Hydroponic Garden Bed. A tag for the
+     * same construction-time reason as {@link #HERBICIDES}.
+     */
+    public static final TagKey<Item> GREENHOUSE_SOILS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "greenhouse_soils"));
     /** Fluids the Crop Managers' herbicide tank accepts; same construction-time reason as {@link #HERBICIDES}. */
     public static final TagKey<Fluid> HERBICIDE_FLUIDS = TagKey.create(Registries.FLUID, ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "herbicides"));
     /** Fluids the HV Crop Manager's mutagen tank accepts. */

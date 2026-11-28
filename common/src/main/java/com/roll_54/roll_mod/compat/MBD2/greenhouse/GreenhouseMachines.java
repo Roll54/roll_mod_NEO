@@ -17,8 +17,10 @@ import com.lowdragmc.mbd2.common.machine.definition.config.ConfigMultiblockSetti
 import com.lowdragmc.mbd2.common.machine.definition.config.ConfigRecipeLogicSettings;
 import com.lowdragmc.mbd2.common.machine.definition.config.MachineState;
 import com.lowdragmc.mbd2.common.machine.definition.config.event.MachineUseItemOnEvent;
+import com.lowdragmc.mbd2.common.trait.fluid.FluidTankCapabilityTraitDefinition;
 import com.lowdragmc.mbd2.common.trait.item.ItemSlotCapabilityTraitDefinition;
 import com.roll_54.roll_mod.RollMod;
+import com.roll_54.roll_mod.registry.TagRegistry;
 import net.minecraft.Util;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -36,18 +38,19 @@ import java.util.List;
 
 /**
  * The EV Greenhouse: a 3×3×3 MBD2 multiblock that grows an AgriCraft seed (see {@link GrowerTrait}).
- * Crops leave and EU, water and fertilizer arrive through ordinary MI hatches built into it.
+ * Seed, soil, crops and NPK go in and out through the 4 bottom corners ({@link GreenhouseIO}); EU
+ * arrives through MI energy input hatches built into the other hull positions.
  *
  * <p>The structure is the editor project {@code mbd2:new_multiblock}, controller in the middle of the
  * front face, read back to front with each layer bottom first:
  * <pre>
  *   back           middle         front
- *   H F H          F S F          H C H      bottom
- *   F G F          G . G          F G F      middle      H highly advanced hull, or an MI hatch
+ *   B F B          F S F          B C B      bottom      B highly advanced hull (an I/O corner)
+ *   F G F          G . G          F G F      middle      H highly advanced hull, or an MI energy hatch
  *   H F H          F L F          H F H      top         F netherite frame   G glass   S grass
  *                                                        L lapotronic laser  . air (the crop)
  * </pre>
- * At least one MI item output, fluid input and energy input hatch, any tier. Once formed, the client
+ * At least one MI energy input hatch, any tier, on an {@code H}. Once formed, the client
  * stops drawing the structure's blocks ({@link HiddenStructureBlocks}) and the controller draws the geo
  * model ({@link GreenhouseModelRenderer}) over the whole 3×3×3; the blocks themselves never change.
  *
@@ -61,8 +64,14 @@ public class GreenhouseMachines {
     /** Trait names of the controller. */
     public static final String SEED_TRAIT = "seed";
     public static final String GROWER_TRAIT = "grower";
+    public static final String SOIL_TRAIT = "soil";
+    public static final String OUTPUT_TRAIT = "output";
+    public static final String NPK_TRAIT = "npk";
 
-    private static final ResourceLocation HULL = ResourceLocation.parse("modern_industrialization:highly_advanced_machine_hull");
+    public static final int OUTPUT_SLOTS = 4;
+    public static final int NPK_CAPACITY_MB = 16_000;
+
+    static final ResourceLocation HULL = ResourceLocation.parse("modern_industrialization:highly_advanced_machine_hull");
     private static final ResourceLocation FRAME = RollMod.id("netherite_frame");
     private static final ResourceLocation LASER = RollMod.id("lapotronic_laser_block");
 
@@ -131,34 +140,62 @@ public class GreenhouseMachines {
         ItemSlotCapabilityTraitDefinition seed = new ItemSlotCapabilityTraitDefinition();
         seed.setName(SEED_TRAIT);
         seed.setSlotSize(1);
-        // BOTH: the player takes the seed back out; pipes may only put one in.
+        // BOTH: the player takes the seed back out. The controller exposes nothing: pipes reach
+        // the traits only through the bottom corners (GreenhouseIO).
         seed.setGuiIO(IO.BOTH);
-        seed.getCapabilityIO().setAllIO(IO.IN);
+        seed.getCapabilityIO().setAllIO(IO.NONE);
+
+        ItemSlotCapabilityTraitDefinition soil = new ItemSlotCapabilityTraitDefinition();
+        soil.setName(SOIL_TRAIT);
+        soil.setSlotSize(1);
+        soil.setSlotLimit(1);
+        soil.setGuiIO(IO.BOTH);
+        soil.getCapabilityIO().setAllIO(IO.NONE);
+        // A tag: the definition is built before items exist (see TagRegistry.HERBICIDES).
+        soil.getItemFilterSettings().setEnable(true);
+        soil.getItemFilterSettings().setWhitelist(true);
+        soil.getItemFilterSettings().setFilterTags(List.of(TagRegistry.GREENHOUSE_SOILS.location()));
+
+        ItemSlotCapabilityTraitDefinition output = new ItemSlotCapabilityTraitDefinition();
+        output.setName(OUTPUT_TRAIT);
+        output.setSlotSize(OUTPUT_SLOTS);
+        output.setGuiIO(IO.OUT);
+        output.getCapabilityIO().setAllIO(IO.NONE);
+
+        FluidTankCapabilityTraitDefinition npk = new FluidTankCapabilityTraitDefinition();
+        npk.setName(NPK_TRAIT);
+        npk.setTankSize(1);
+        npk.setCapacity(NPK_CAPACITY_MB);
+        // Filled only through the NPK corner, which checks the fertilizer data map; MBD2's own
+        // filter only knows tags, so the GUI may not pour into it.
+        npk.setGuiIO(IO.OUT);
+        npk.getCapabilityIO().setAllIO(IO.NONE);
 
         GrowerTraitDefinition grower = new GrowerTraitDefinition();
         grower.setName(GROWER_TRAIT);
 
         return ConfigMachineSettings.builder()
                 .hasUI(true)
-                .uiTemplate(GreenhouseUI.template(seed, grower))
-                .traitDefinitions(List.of(seed, grower))
+                .uiTemplate(GreenhouseUI.template(seed, soil, output, npk, grower))
+                .traitDefinitions(List.of(seed, soil, output, npk, grower))
                 .build();
     }
 
     // ── Structure ───────────────────────────────────────────────────────────
 
     private static BlockPattern pattern(MBDMachineDefinition controller) {
+        // Item and fluid hatches are no longer part of the structure (GreenhouseIO replaced them);
+        // only the energy hatch is, and never on a bottom corner.
         TraceabilityPredicate hullOrHatch = Predicates.blocks(block(HULL))
-                .or(Predicates.blocks(hatches("_item_output_hatch")).setMinGlobalLimited(1))
-                .or(Predicates.blocks(hatches("_fluid_input_hatch")).setMinGlobalLimited(1))
                 .or(Predicates.blocks(hatches("_energy_input_hatch")).setMinGlobalLimited(1));
         return FactoryBlockPattern.start()
-                .aisle("HFH", "FGF", "HFH")
+                .aisle("BFB", "FGF", "HFH")
                 .aisle("FSF", "G_G", "FLF")
-                .aisle("HCH", "FGF", "HFH")
+                .aisle("BCB", "FGF", "HFH")
                 // Its own block, not any(): the structure preview draws the candidates.
                 .where('C', Predicates.controller(Predicates.blocks(controller.block())))
                 .where('H', hullOrHatch)
+                .where('B', Predicates.blocks(block(HULL)))
                 .where('F', Predicates.blocks(block(FRAME)))
                 .where('G', Predicates.blocks(Blocks.GLASS))
                 .where('S', Predicates.blocks(Blocks.GRASS_BLOCK))

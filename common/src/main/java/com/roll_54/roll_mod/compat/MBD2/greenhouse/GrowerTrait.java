@@ -1,7 +1,9 @@
 package com.roll_54.roll_mod.compat.MBD2.greenhouse;
 
-import aztech.modern_industrialization.inventory.ConfigurableFluidStack;
+import aztech.modern_industrialization.machines.components.EnergyComponent;
 import aztech.modern_industrialization.machines.components.UpgradeComponent;
+import aztech.modern_industrialization.machines.multiblocks.HatchBlockEntity;
+import aztech.modern_industrialization.util.Simulation;
 import com.agricraft.agricraft.api.crop.AgriGrowthStage;
 import com.agricraft.agricraft.api.genetic.AgriGenome;
 import com.agricraft.agricraft.api.plant.AgriPlant;
@@ -11,15 +13,20 @@ import com.lowdragmc.lowdraglib2.syncdata.field.ManagedFieldHolder;
 import com.lowdragmc.mbd2.common.machine.MBDMachine;
 import com.lowdragmc.mbd2.common.machine.MBDMultiblockMachine;
 import com.lowdragmc.mbd2.common.trait.Trait;
+import com.lowdragmc.mbd2.common.trait.fluid.FluidTankCapabilityTrait;
 import com.lowdragmc.mbd2.common.trait.item.ItemSlotCapabilityTrait;
-import com.roll_54.roll_mod.data.datamap.FertilizerValue;
-import com.roll_54.roll_mod.data.datamap.ModDataMaps;
+import com.roll_54.roll_mod.registry.BlockRegistry;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -28,9 +35,10 @@ import java.util.Locale;
 
 /**
  * The EV Greenhouse's work: grows the seed in its seed slot through AgriCraft's stages with no crop
- * in the world (timing in {@link GreenhouseGrowth}), paying water and fertilizer from the structure's
- * MI fluid input hatches when each stage starts and EU from its MI energy input hatches while it grows,
- * and puts the harvest in its MI item output hatches ({@link GreenhouseHatches}). The seed is never used up.
+ * in the world (timing in {@link GreenhouseGrowth}), paying NPK from the controller's tank when each
+ * stage starts (twice as much with a Hydroponic Garden Bed in the soil slot) and EU from the structure's
+ * MI energy input hatches while it grows, and puts the harvest in the controller's output slots. Items
+ * and NPK reach those traits through the bottom corners ({@link GreenhouseIO}). The seed is never used up.
  *
  * <p>EU is spent the way an MI machine spends it on a recipe: a stage costs
  * {@link GreenhouseSettings#RECIPE_EU} × its expected ticks, and the machine may draw more per tick
@@ -45,8 +53,13 @@ public class GrowerTrait extends Trait {
 
     /** What the machine is doing, for the GUI. Lang key {@code gui.roll_mod.ev_greenhouse.status.<name>}. */
     public enum Status {
-        NOT_FORMED, NO_SEED, NOT_A_SEED, CANNOT_GROW, NO_WATER, NO_FERTILIZER, NO_ENERGY, NO_OUTPUT,
-        OUTPUT_FULL, GROWING;
+        NOT_FORMED, NO_SEED, NOT_A_SEED, CANNOT_GROW,
+        /** @deprecated water is no longer used; kept so saved statuses still resolve. */
+        @Deprecated NO_WATER,
+        NO_FERTILIZER, NO_ENERGY,
+        /** @deprecated the output slots always exist; was "no item output hatch". */
+        @Deprecated NO_OUTPUT,
+        OUTPUT_FULL, GROWING, NO_SOIL;
 
         public Component text() {
             return Component.translatable("gui.roll_mod.ev_greenhouse.status." + name().toLowerCase(Locale.ROOT));
@@ -81,6 +94,8 @@ public class GrowerTrait extends Trait {
     private Status status = Status.NOT_FORMED;
     @DescSynced
     private long euPerTick;
+    /** Whether the corners last had capabilities; a change drops their cached handlers. */
+    private boolean cornersOpen;
 
     public GrowerTrait(MBDMachine machine, GrowerTraitDefinition definition) {
         super(machine, definition);
@@ -100,13 +115,18 @@ public class GrowerTrait extends Trait {
     public void serverTick() {
         MBDMachine machine = getMachine();
         if (!(machine.getLevel() instanceof ServerLevel level)) return;
-        if (!(machine instanceof MBDMultiblockMachine multiblock) || !multiblock.isFormed() || !multiblock.isFormedValid()) {
+        Direction front = machine.getFrontFacing().orElse(Direction.NORTH);
+        boolean formed = machine instanceof MBDMultiblockMachine multiblock && multiblock.isFormed();
+        if (formed != cornersOpen) {
+            cornersOpen = formed;
+            GreenhouseIO.invalidate(level, machine.getPos(), front);
+        }
+        if (!formed || !((MBDMultiblockMachine) machine).isFormedValid()) {
             stop(Status.NOT_FORMED);
             return;
         }
 
-        Direction front = machine.getFrontFacing().orElse(Direction.NORTH);
-        GreenhouseHatches hatches = GreenhouseHatches.collect(level, GreenhouseStructure.blocks(machine.getPos(), front));
+        List<EnergyComponent> energy = energyInputs(level, GreenhouseStructure.blocks(machine.getPos(), front));
 
         ItemStack seed = seedStack();
         AgriGenome genome = GreenhouseGrowth.genome(seed);
@@ -128,7 +148,7 @@ public class GrowerTrait extends Trait {
 
         AgriGrowthStage current = new AgriGrowthStage(stage, stageTotal);
         if (current.isMature()) {
-            if (harvest(level, hatches, plant, genome, current)) {
+            if (harvest(level, plant, genome, current)) {
                 restartStage(plant.getGrowthStageAfterHarvest().index());
                 efficiencyTicks = Math.min(efficiencyTicks + 1, maxEfficiencyTicks(plant, genome));
             }
@@ -141,7 +161,7 @@ public class GrowerTrait extends Trait {
             return;
         }
         if (stageEuCost == 0) {
-            Status missing = payReagents(hatches);
+            Status missing = payNpk();
             if (missing != null) {
                 stop(missing);
                 return;
@@ -150,7 +170,7 @@ public class GrowerTrait extends Trait {
         }
 
         long wanted = Math.min(euCap(plant, genome), stageEuCost - stageEuUsed);
-        long spent = hatches.consumeEu(wanted);
+        long spent = consumeEu(energy, wanted);
         euPerTick = spent;
         if (spent < wanted) {
             efficiencyTicks = Math.max(0, efficiencyTicks - 1);
@@ -213,60 +233,65 @@ public class GrowerTrait extends Trait {
     }
 
 
-    // ── Water and fertilizer ────────────────────────────────────────────────
+    // ── Energy ──────────────────────────────────────────────────────────────
 
-    /** Pays the current stage's water and fertilizer from the fluid input hatches, all or nothing. Returns what is missing, or null. */
+    /** The MI energy input hatches built into the structure. */
+    private static List<EnergyComponent> energyInputs(ServerLevel level, Iterable<BlockPos> positions) {
+        List<EnergyComponent> energy = new ArrayList<>();
+        for (BlockPos pos : positions) {
+            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) hatch.appendEnergyInputs(energy);
+        }
+        return energy;
+    }
+
+    /** Takes up to {@code max} EU from the energy hatches; returns what it got. */
+    private static long consumeEu(List<EnergyComponent> energy, long max) {
+        long left = max;
+        for (EnergyComponent component : energy) {
+            if (left <= 0) break;
+            left -= component.consumeEu(left, Simulation.ACT);
+        }
+        return max - left;
+    }
+
+    // ── Soil and NPK ────────────────────────────────────────────────────────
+
+    /** Whether the soil slot holds a Hydroponic Garden Bed, which doubles the NPK a stage takes. */
+    public boolean isHydroponic() {
+        ItemStack soil = slot(GreenhouseMachines.SOIL_TRAIT);
+        return !soil.isEmpty() && soil.is(BlockRegistry.HYDROPONIC_GARDEN_BED.get().asItem());
+    }
+
+    /** Fertilizer units one stage costs: the base, doubled on hydroponics. */
+    public long npkPerStage() {
+        return GreenhouseSettings.FERTILIZER_PER_STAGE * (isHydroponic() ? GreenhouseSettings.HYDROPONIC_NPK_MULTIPLIER : 1L);
+    }
+
+    /** Pays the current stage's NPK from the tank, all or nothing. Returns what is missing, or null. */
     @Nullable
-    private Status payReagents(GreenhouseHatches hatches) {
-        long water = 0;
-        long fertilizer = 0;
-        for (ConfigurableFluidStack tank : hatches.fluidInputs) {
-            if (isWater(tank)) water += tank.getAmount();
-            fertilizer += tank.getAmount() * fertilizerValue(tank) / 1000;
-        }
-        if (water < GreenhouseSettings.WATER_PER_STAGE) return Status.NO_WATER;
-        if (fertilizer < GreenhouseSettings.FERTILIZER_PER_STAGE) return Status.NO_FERTILIZER;
-
-        long waterLeft = GreenhouseSettings.WATER_PER_STAGE;
-        long unitsLeft = GreenhouseSettings.FERTILIZER_PER_STAGE;
-        for (ConfigurableFluidStack tank : hatches.fluidInputs) {
-            if (waterLeft > 0 && isWater(tank)) {
-                long drained = Math.min(waterLeft, tank.getAmount());
-                tank.decrement(drained);
-                waterLeft -= drained;
-                continue;
-            }
-            int perBucket = fertilizerValue(tank);
-            if (unitsLeft > 0 && perBucket > 0) {
-                // Rounded up, so a stage is never paid with less than it costs.
-                long drained = Math.min(tank.getAmount(), (unitsLeft * 1000 + perBucket - 1) / perBucket);
-                tank.decrement(drained);
-                unitsLeft -= drained * perBucket / 1000;
-            }
-        }
+    private Status payNpk() {
+        if (slot(GreenhouseMachines.SOIL_TRAIT).isEmpty()) return Status.NO_SOIL;
+        FluidTankCapabilityTrait tank = getMachine().getTraitByName(FluidTankCapabilityTrait.class, GreenhouseMachines.NPK_TRAIT);
+        if (tank == null || tank.storages.length == 0) return Status.NO_FERTILIZER;
+        FluidStack fluid = tank.storages[0].getFluid();
+        int perBucket = GreenhouseIO.fertilizerValue(fluid);
+        if (perBucket <= 0) return Status.NO_FERTILIZER;
+        // Rounded up, so a stage is never paid with less than it costs.
+        long needed = (npkPerStage() * 1000 + perBucket - 1) / perBucket;
+        if (fluid.getAmount() < needed) return Status.NO_FERTILIZER;
+        tank.storages[0].drain((int) needed, IFluidHandler.FluidAction.EXECUTE);
         return null;
-    }
-
-    private static boolean isWater(ConfigurableFluidStack tank) {
-        return tank.getAmount() > 0 && tank.getResource().getFluid().defaultFluidState().is(Tags.Fluids.WATER);
-    }
-
-    /** Fertilizer per bucket of the tank's fluid ({@code roll_mod:fertilizer} data map), 0 if it is not one. */
-    private static int fertilizerValue(ConfigurableFluidStack tank) {
-        if (tank.getAmount() <= 0) return 0;
-        FertilizerValue value = ModDataMaps.fertilizer(tank.getResource().getFluid());
-        return value == null ? 0 : value.amount();
     }
 
     // ── Harvest ─────────────────────────────────────────────────────────────
 
     /**
-     * Rolls AgriCraft's harvest into the item output hatches. If it does not all fit, nothing is put
-     * anywhere and it is rolled again next tick, so a full hatch pauses the machine instead of voiding crops.
+     * Rolls AgriCraft's harvest into the output slots. If it does not all fit, nothing is put
+     * anywhere and it is rolled again next tick, so full slots pause the machine instead of voiding crops.
      */
-    private boolean harvest(ServerLevel level, GreenhouseHatches hatches, AgriPlant plant, AgriGenome genome,
-                            AgriGrowthStage stage) {
-        if (hatches.itemOutputs.isEmpty()) {
+    private boolean harvest(ServerLevel level, AgriPlant plant, AgriGenome genome, AgriGrowthStage stage) {
+        ItemSlotCapabilityTrait output = getMachine().getTraitByName(ItemSlotCapabilityTrait.class, GreenhouseMachines.OUTPUT_TRAIT);
+        if (output == null) {
             stop(Status.NO_OUTPUT);
             return false;
         }
@@ -275,19 +300,40 @@ public class GrowerTrait extends Trait {
         for (int roll = 0; roll < rolls; roll++) {
             plant.getHarvestProducts(drops::add, stage, genome, level.getRandom());
         }
-        if (!hatches.fits(drops)) {
+        if (!fits(output.storage, drops)) {
             stop(Status.OUTPUT_FULL);
             return false;
         }
-        hatches.put(drops);
+        for (ItemStack drop : drops) {
+            ItemHandlerHelper.insertItemStacked(output.storage, drop.copy(), false);
+        }
         status = Status.GROWING;
+        return true;
+    }
+
+    /** Whether all of {@code drops} fit into {@code slots}, tried on a copy. */
+    private static boolean fits(IItemHandler slots, List<ItemStack> drops) {
+        ItemStackHandler copy = new ItemStackHandler(slots.getSlots()) {
+            @Override
+            public int getSlotLimit(int slot) {
+                return slots.getSlotLimit(slot);
+            }
+        };
+        for (int i = 0; i < slots.getSlots(); i++) copy.setStackInSlot(i, slots.getStackInSlot(i).copy());
+        for (ItemStack drop : drops) {
+            if (!ItemHandlerHelper.insertItemStacked(copy, drop.copy(), false).isEmpty()) return false;
+        }
         return true;
     }
 
     // ── Structure ───────────────────────────────────────────────────────────
 
     private ItemStack seedStack() {
-        ItemSlotCapabilityTrait slots = getMachine().getTraitByName(ItemSlotCapabilityTrait.class, GreenhouseMachines.SEED_TRAIT);
+        return slot(GreenhouseMachines.SEED_TRAIT);
+    }
+
+    private ItemStack slot(String trait) {
+        ItemSlotCapabilityTrait slots = getMachine().getTraitByName(ItemSlotCapabilityTrait.class, trait);
         return slots == null || slots.storage.getSlots() == 0 ? ItemStack.EMPTY : slots.storage.getStackInSlot(0);
     }
 
@@ -313,6 +359,9 @@ public class GrowerTrait extends Trait {
 
     @Override
     public void onMachineRemoved() {
+        if (getMachine().getLevel() instanceof ServerLevel level) {
+            GreenhouseIO.invalidate(level, getMachine().getPos(), getMachine().getFrontFacing().orElse(Direction.NORTH));
+        }
         onMachineUnLoad();
     }
 

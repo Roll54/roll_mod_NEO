@@ -630,27 +630,33 @@ per scan; fluid N/P/K drains at most 1000 mB per scan, only as much as the buffe
 
 ### 11.4a EV Greenhouse
 `roll_mod:ev_greenhouse` is an MBD2 multiblock (code in `compat/MBD2/greenhouse/`) that grows the AgriCraft seed in
-its one slot **without a crop in the world**; the seed is never used up. 3×3×3, controller in the middle of the
+its seed slot **without a crop in the world**; the seed is never used up. 3×3×3, controller in the middle of the
 front face, read back → front, each layer bottom first:
 
 | | back | middle | front |
 |---|---|---|---|
-| bottom | `H F H` | `F S F` | `H C H` |
+| bottom | `B F B` | `F S F` | `B C B` |
 | middle | `F G F` | `G . G` | `F G F` |
 | top | `H F H` | `F L F` | `H F H` |
 
-`H` highly advanced machine hull **or an MI hatch** — at least one item output, one fluid input and one energy
-input hatch, any tier — `F` netherite frame, `G` glass, `S` grass block, `L` lapotronic laser block, `.` air (the
+`B` highly advanced machine hull (an I/O corner, below), `H` highly advanced machine hull **or an MI energy input
+hatch** — at least one, any tier — `F` netherite frame, `G` glass, `S` grass block, `L` lapotronic laser block, `.` air (the
 crop), `C` controller. Formed, the client stops drawing the structure's blocks (they stay in the world, only hidden)
 and the controller draws the geo model; the plant is drawn at its stage in the air cell.
 
+- **I/O** (`GreenhouseIO.CORNER_ROLES`): no item or fluid hatches. Seen from the front, the bottom corners are
+  front-left **seed** (insert), front-right **soil** (insert: `#roll_mod:greenhouse_soils` — dirt-like soils,
+  farmland, Hydroponic Garden Bed), back-left **crop output** (extract only, 4 slots), back-right **NPK** (insert, only
+  fluids in the `roll_mod:fertilizer` data map, 16000 mB). Only while formed; no other block, controller included,
+  exposes a capability. The GUI (right-click, formed only) shows seed and soil, a progress arrow, the 2×2 output and the
+  NPK gauge.
 - **Growth** (`GreenhouseGrowth`): as a crop on a fully supplied Hydroponic Garden Bed (soil ×6.0), but with the
   *expected* time instead of rolls — a stage takes `4096 / (3 × min(1, 6 × (growth_chance + growth × growth_bonus ×
   growthMultiplier)))` ticks. Weeds, light, seasons, soil and every other requirement are ignored.
-- **Harvest**: AgriCraft's own — `(gain + 3) / 3` rolls of the plant's products — into the item output hatches, then the
-  plant restarts at its after-harvest stage. If the harvest does not fit the item output hatches it waits.
-- **Costs**: each stage starts by taking 1000 mB water and 1000 fertilizer (`roll_mod:fertilizer` data map units)
-  from the fluid input hatches; growing costs 2048 EU × the stage's ticks, from the energy input hatches.
+- **Harvest**: AgriCraft's own — `(gain + 3) / 3` rolls of the plant's products — into the output slots, then the
+  plant restarts at its after-harvest stage. If the harvest does not fit the output slots it waits.
+- **Costs**: each stage needs soil in the soil slot and starts by taking 1000 fertilizer (`roll_mod:fertilizer` data
+  map units) from the NPK tank, **2000 with a Hydroponic Garden Bed** as soil; no water; growing costs 2048 EU × the stage's ticks, from the energy input hatches.
 - **Overclock** (MI's): the machine may draw up to 8192 EU/t plus MI upgrades (right-click into the controller,
   sneak + empty hand takes them back). Above 2048 EU/t it grows proportionally faster, ramping like MI's
   `CrafterComponent` (+1 efficiency per harvest, −1 per idle or starved tick, cap `2048 + efficiency × cycleEU / 600`).

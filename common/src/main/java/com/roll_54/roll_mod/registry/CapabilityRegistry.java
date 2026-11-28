@@ -23,6 +23,8 @@ import java.util.List;
 public class CapabilityRegistry {
     @SubscribeEvent
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        // The EV Greenhouse's bottom corners: its only item and fluid I/O.
+        com.roll_54.roll_mod.compat.MBD2.greenhouse.GreenhouseIO.register(event);
         // NeoForge only gives BucketItem itself a fluid handler (an exact class check), so roll_mod's
         // own buckets — mutagen included — need one too, or MI tanks and other fluid-handler blocks
         // can't be filled from them by right-click.

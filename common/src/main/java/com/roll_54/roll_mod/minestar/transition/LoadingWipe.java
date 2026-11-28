@@ -1,5 +1,6 @@
 package com.roll_54.roll_mod.minestar.transition;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -14,7 +15,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
+import net.minecraft.client.resources.metadata.animation.FrameSize;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -25,6 +30,9 @@ import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The halftone wipe around loading:
@@ -68,17 +76,15 @@ public final class LoadingWipe {
     private static final float LOGO_MAX_GUI_WIDTH = 320f;
 
     /**
-     * Pickaxe, axe, shovel. Animated strips of 16x16 frames, each shown 10 ticks and blended into the
-     * next (their .mcmeta); drawn straight from the texture files, as the atlases may be mid-reload.
+     * Pickaxe, axe, shovel: animated strips, drawn straight from the texture files as the atlases may be
+     * mid-reload. Their frames, timing and blending are read from the file and its .mcmeta as the item
+     * atlas reads them ({@link #loadStrip}), so a resource pack's replacement animates as in game.
      */
     private static final ResourceLocation[] TOOLS = {
             RollMod.id("textures/item/tool/meteorite_pickaxe.png"),
             RollMod.id("textures/item/tool/meteorite_axe.png"),
             RollMod.id("textures/item/tool/meteorite_shovel.png")};
-    // The meteorite tools' strips: 7 frames, as the meteorite ingot's.
-    private static final int TOOL_FRAMES = 7;
-    private static final float TOOL_FRAME_SECONDS = 0.5f;
-    /** A tool's size on screen, GUI pixels: two per texel. */
+    /** A tool's size on screen, GUI pixels: two per texel of a 16x16 frame. */
     private static final int TOOL_SIZE = 32;
     private static final int TOOL_GAP = 12;
     /** How high a tool bobs, GUI pixels, and how long one wave takes. */
@@ -88,6 +94,24 @@ public final class LoadingWipe {
     private static final float TOOL_DIM = 0.3f;
 
     @Nullable private static ShaderInstance shader;
+
+    /**
+     * One tool's strip as this wipe draws it. Its own texture, not the {@link
+     * net.minecraft.client.renderer.texture.TextureManager}'s: GeckoLib swaps every texture with an animation
+     * .mcmeta asked of the TextureManager for its {@code AnimatableTexture}, which holds a single frame and
+     * changes it only when GeckoLib's own renderers ask — a strip bound through it is one still frame.
+     *
+     * @param frameU   one frame's share of the image's width
+     * @param frameV   one frame's share of its height
+     * @param columns  frames per row of the image
+     * @param index    the frames in play order, as places in the image
+     * @param ticks    how long each is shown, game ticks
+     */
+    private record Strip(DynamicTexture texture, float frameU, float frameV, int columns, int[] index, int[] ticks,
+                         boolean interpolate, int totalTicks) {}
+
+    /** The tools' strips for the running wipe, loaded on its first frame with tools; null entries failed. */
+    @Nullable private static Strip[] strips;
 
     private enum Mode {
         /** Startup: the wipe starts once loading is done; NeoForge draws its loading screen meanwhile. */
@@ -146,6 +170,8 @@ public final class LoadingWipe {
 
     private static boolean start(Object overlay, Mode newMode) {
         if (shader == null || owner == overlay) return false;
+        // Strips left by a wipe that never finished; this one loads them afresh, from the packs now on.
+        releaseStrips();
         owner = overlay;
         mode = newMode;
         startMillis = Util.getMillis();
@@ -193,6 +219,7 @@ public final class LoadingWipe {
         if (owner != overlay) return Frame.OVERLAY;
         if (shader == null) {
             owner = null;
+            releaseStrips();
             return Frame.OVERLAY;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -229,6 +256,7 @@ public final class LoadingWipe {
             return Frame.DRAWN;
         }
         owner = null;
+        releaseStrips();
         return Frame.FINISHED;
     }
 
@@ -308,6 +336,7 @@ public final class LoadingWipe {
      */
     private static void drawTools(GuiGraphics graphics, float t, float progress, float alpha) {
         if (alpha <= 0f) return;
+        if (strips == null) strips = loadStrips();
         graphics.flush();
         Window window = Minecraft.getInstance().getWindow();
         float guiScale = (float) window.getGuiScale();
@@ -316,12 +345,7 @@ public final class LoadingWipe {
         int rowWidth = TOOLS.length * TOOL_SIZE + (TOOLS.length - 1) * TOOL_GAP;
         float x0 = (graphics.guiWidth() - rowWidth) / 2f;
         float y0 = logoBottom + 14f + TOOL_BOB;
-
-        // Each frame blends into the next, as the .mcmeta's "interpolate" does in game.
-        float frames = t / TOOL_FRAME_SECONDS;
-        int frame = (int) Math.floor(frames) % TOOL_FRAMES;
-        int next = (frame + 1) % TOOL_FRAMES;
-        float blend = frames - (float) Math.floor(frames);
+        float gameTicks = t * 20f;
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -329,30 +353,113 @@ public final class LoadingWipe {
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         Matrix4f pose = graphics.pose().last().pose();
         for (int i = 0; i < TOOLS.length; i++) {
+            Strip strip = strips[i];
+            if (strip == null) continue;
             float phase = (float) (2 * Math.PI * t / TOOL_BOB_SECONDS - i * 0.8);
             float y = y0 - TOOL_BOB * Math.max(0f, (float) Math.sin(phase));
             float x = x0 + i * (TOOL_SIZE + TOOL_GAP);
             float lit = clamp(progress * TOOLS.length - i);
             float shade = TOOL_DIM + (1f - TOOL_DIM) * lit;
-            RenderSystem.setShaderTexture(0, TOOLS[i]);
-            quad(pose, x, y, frame, shade, alpha);
-            quad(pose, x, y, next, shade, alpha * blend);
+
+            // The frame now and how far into it; with "interpolate" it blends into the next, as in game.
+            int frames = strip.index().length;
+            float into = gameTicks % strip.totalTicks();
+            int frame = 0;
+            while (frame < frames - 1 && into >= strip.ticks()[frame]) into -= strip.ticks()[frame++];
+            float blend = strip.interpolate() && frames > 1 ? clamp(into / strip.ticks()[frame]) : 0f;
+
+            RenderSystem.setShaderTexture(0, strip.texture().getId());
+            quad(pose, strip, x, y, strip.index()[frame], shade, alpha);
+            quad(pose, strip, x, y, strip.index()[(frame + 1) % frames], shade, alpha * blend);
         }
         RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
     }
 
     /** One frame of a tool strip. Straight to the tesselator: the GUI's blits may be recoloured by the theme. */
-    private static void quad(Matrix4f pose, float x, float y, int frame, float shade, float alpha) {
+    private static void quad(Matrix4f pose, Strip strip, float x, float y, int frame, float shade, float alpha) {
         if (alpha <= 0f) return;
-        float v0 = frame / (float) TOOL_FRAMES;
-        float v1 = (frame + 1) / (float) TOOL_FRAMES;
+        float u0 = (frame % strip.columns()) * strip.frameU();
+        float v0 = (frame / strip.columns()) * strip.frameV();
+        float u1 = u0 + strip.frameU();
+        float v1 = v0 + strip.frameV();
         BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        buffer.addVertex(pose, x, y, 0f).setUv(0f, v0).setColor(shade, shade, shade, alpha);
-        buffer.addVertex(pose, x, y + TOOL_SIZE, 0f).setUv(0f, v1).setColor(shade, shade, shade, alpha);
-        buffer.addVertex(pose, x + TOOL_SIZE, y + TOOL_SIZE, 0f).setUv(1f, v1).setColor(shade, shade, shade, alpha);
-        buffer.addVertex(pose, x + TOOL_SIZE, y, 0f).setUv(1f, v0).setColor(shade, shade, shade, alpha);
+        buffer.addVertex(pose, x, y, 0f).setUv(u0, v0).setColor(shade, shade, shade, alpha);
+        buffer.addVertex(pose, x, y + TOOL_SIZE, 0f).setUv(u0, v1).setColor(shade, shade, shade, alpha);
+        buffer.addVertex(pose, x + TOOL_SIZE, y + TOOL_SIZE, 0f).setUv(u1, v1).setColor(shade, shade, shade, alpha);
+        buffer.addVertex(pose, x + TOOL_SIZE, y, 0f).setUv(u1, v0).setColor(shade, shade, shade, alpha);
         BufferUploader.drawWithShader(buffer.buildOrThrow());
+    }
+
+    /** The tools' strips from the resource packs now on; a tool whose file cannot be read is left out. */
+    private static Strip[] loadStrips() {
+        Strip[] loaded = new Strip[TOOLS.length];
+        for (int i = 0; i < TOOLS.length; i++) {
+            try {
+                loaded[i] = loadStrip(TOOLS[i]);
+            } catch (IOException | RuntimeException e) {
+                RollMod.LOGGER.warn("[LoadingWipe] {} could not be read; the loading screen leaves it out", TOOLS[i], e);
+            }
+        }
+        return loaded;
+    }
+
+    /**
+     * One strip, laid out as the item atlas lays out an animated sprite: the frame size from the .mcmeta
+     * (square by default), frames read row by row, played in the .mcmeta's order and times (or all of them
+     * in turn at its frame time). A texture with no animation is one frame, the whole image.
+     */
+    private static Strip loadStrip(ResourceLocation file) throws IOException {
+        Resource resource = Minecraft.getInstance().getResourceManager().getResourceOrThrow(file);
+        AnimationMetadataSection animation = resource.metadata().getSection(AnimationMetadataSection.SERIALIZER)
+                .orElse(AnimationMetadataSection.EMPTY);
+        NativeImage image;
+        try (InputStream in = resource.open()) {
+            image = NativeImage.read(in);
+        }
+        try {
+            int width = image.getWidth();
+            int height = image.getHeight();
+            FrameSize size = animation.calculateFrameSize(width, height);
+            int columns = width / size.width();
+            int count = columns * (height / size.height());
+            // A frame size the image cannot hold: the whole image as one frame.
+            if (count == 0) {
+                size = new FrameSize(width, height);
+                columns = 1;
+                count = 1;
+            }
+            int frameCount = count;
+            List<int[]> frames = new ArrayList<>();
+            animation.forEachFrame((index, time) -> frames.add(new int[] {index, time}));
+            if (frames.isEmpty()) {
+                for (int f = 0; f < frameCount; f++) frames.add(new int[] {f, animation.getDefaultFrameTime()});
+            }
+            frames.removeIf(f -> f[0] < 0 || f[0] >= frameCount || f[1] <= 0);
+            if (frames.isEmpty()) frames.add(new int[] {0, 1});
+
+            int[] index = new int[frames.size()];
+            int[] ticks = new int[frames.size()];
+            int total = 0;
+            for (int f = 0; f < index.length; f++) {
+                index[f] = frames.get(f)[0];
+                ticks[f] = frames.get(f)[1];
+                total += ticks[f];
+            }
+            return new Strip(new DynamicTexture(image), size.width() / (float) width, size.height() / (float) height,
+                    columns, index, ticks, animation.isInterpolatedFrames(), total);
+        } catch (RuntimeException e) {
+            image.close();
+            throw e;
+        }
+    }
+
+    private static void releaseStrips() {
+        if (strips == null) return;
+        for (Strip strip : strips) {
+            if (strip != null) strip.texture().close();
+        }
+        strips = null;
     }
 
     /* ======================================================== helpers ======================================================== */

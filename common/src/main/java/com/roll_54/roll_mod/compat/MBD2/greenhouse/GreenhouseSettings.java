@@ -14,13 +14,16 @@ public final class GreenhouseSettings {
      */
     public static final long BASE_MAX_EU = 8192;
 
-    /** Water each growth stage takes, in mB, paid when the stage starts. */
+    /** @deprecated water is no longer used by the greenhouse; NPK only. */
+    @Deprecated
     public static final int WATER_PER_STAGE = 1000;
     /**
      * Fertilizer each growth stage takes, in the units of the {@code roll_mod:fertilizer} data map
      * (EI's NPK fertilizer is 10000 per bucket, so 100 mB of it).
      */
     public static final int FERTILIZER_PER_STAGE = 1000;
+    /** How many times the NPK a stage takes with a Hydroponic Garden Bed in the soil slot. */
+    public static final int HYDROPONIC_NPK_MULTIPLIER = 2;
 
     private GreenhouseSettings() {}
 }

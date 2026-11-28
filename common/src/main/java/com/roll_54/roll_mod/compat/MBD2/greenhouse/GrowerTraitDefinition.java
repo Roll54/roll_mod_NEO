@@ -7,6 +7,9 @@ import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.FillDirection;
+import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ProgressBar;
 import com.lowdragmc.mbd2.api.machine.IMachine;
@@ -57,9 +60,9 @@ public class GrowerTraitDefinition extends TraitDefinition implements IUIProvide
     public static final String UPGRADES = "upgrades";
 
     public static final int LINE_HEIGHT = 10;
-    public static final int WIDTH = 104;
-    /** Lines, then the progress bar under them. */
-    public static final int HEIGHT = 4 * (LINE_HEIGHT + 2) + 12;
+    public static final int LINE_GAP = 2;
+    public static final int WIDTH = 64;
+    public static final int HEIGHT = 4 * LINE_HEIGHT + 3 * LINE_GAP;
 
     @Override
     public GrowerTrait createTrait(MBDMachine machine) {
@@ -87,7 +90,10 @@ public class GrowerTraitDefinition extends TraitDefinition implements IUIProvide
 
     // ── GUI ─────────────────────────────────────────────────────────────────
 
-    /** Status, stage, EU/t and upgrade lines, then the stage's progress bar. */
+    /**
+     * Status, stage, EU/t and upgrade lines. Single lines that may outgrow the narrow column, so
+     * they scroll ({@link TextWrap#ROLL}) instead of overflowing, centred in their row.
+     */
     @Override
     public void createTraitUITemplate(UIElement container) {
         String[] lines = { STATUS, STAGE, ENERGY, UPGRADES };
@@ -95,13 +101,19 @@ public class GrowerTraitDefinition extends TraitDefinition implements IUIProvide
             Label label = new Label();
             label.setId(widgetId(lines[i]));
             label.setText(Component.empty());
-            container.addChild(place(label, 0, i * (LINE_HEIGHT + 2), WIDTH, LINE_HEIGHT));
+            label.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.ROLL));
+            container.addChild(place(label, 0, i * (LINE_HEIGHT + LINE_GAP), WIDTH, LINE_HEIGHT));
         }
+    }
+
+    /** The stage's progress arrow, placed by the screen between the inputs and the output grid. */
+    public ProgressBar createProgressArrow() {
         ProgressBar progress = new ProgressBar();
         progress.setId(widgetId(PROGRESS));
         progress.setProgress(0f);
         progress.label.setText(Component.empty());
-        container.addChild(place(progress, 0, lines.length * (LINE_HEIGHT + 2), WIDTH, 10));
+        progress.progressBarStyle(style -> style.fillDirection(FillDirection.LEFT_TO_RIGHT));
+        return progress;
     }
 
     private static <T extends UIElement> T place(T element, int x, int y, int width, int height) {
@@ -126,8 +138,18 @@ public class GrowerTraitDefinition extends TraitDefinition implements IUIProvide
                 ? Component.translatable("gui.roll_mod.ev_greenhouse.no_upgrades")
                 : Component.translatable("gui.roll_mod.ev_greenhouse.upgrades",
                         grower.getUpgrades().getCount(), grower.getUpgrades().getHoverName()));
-        ui.selectId(widgetId(PROGRESS), ProgressBar.class).forEach(bar ->
-                bar.bind(DataBindingBuilder.floatValS2C(grower::stageProgress).build()));
+        ui.selectId(widgetId(PROGRESS), ProgressBar.class).forEach(bar -> {
+            bar.bind(DataBindingBuilder.floatValS2C(grower::stageProgress).build());
+            // Textures here, on the live UI: the template is serialised before it is shown. Client
+            // only, as the texture class touches GuiGraphics.
+            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+                bar.barContainer.layout(l -> l.paddingAll(0));
+                bar.barContainer.style(s -> s.backgroundTexture(IGuiTexture.EMPTY));
+                bar.barBackground.style(s -> s.backgroundTexture(new GreenhouseArrowTexture(0.35f)));
+                bar.bar.style(s -> s.backgroundTexture(new GreenhouseArrowTexture(1f)));
+                bar.style(s -> s.backgroundTexture(IGuiTexture.EMPTY));
+            }
+        });
     }
 
     private void bindLabel(UI ui, String widget, Supplier<Component> text) {

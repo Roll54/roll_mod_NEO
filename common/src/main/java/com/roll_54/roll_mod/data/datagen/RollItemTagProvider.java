@@ -62,6 +62,11 @@ public class RollItemTagProvider extends ItemTagsProvider {
         addSkinSlotTags();
         addTierArmorTags();
         addHerbicideTag();
+        // The EV Greenhouse's soil slot: any dirt-like soil, farmland, or a Hydroponic Garden Bed.
+        tag(com.roll_54.roll_mod.registry.TagRegistry.GREENHOUSE_SOILS)
+                .addTag(ItemTags.DIRT)
+                .add(net.minecraft.world.item.Items.FARMLAND)
+                .add(com.roll_54.roll_mod.registry.BlockRegistry.HYDROPONIC_GARDEN_BED.get().asItem());
         addVanillaLikeTags();
         addCropFoodTags();
         // Once in hand-written files under src/main/resources, which shadowed these generated tags in the jar

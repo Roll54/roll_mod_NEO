@@ -17,7 +17,11 @@ import java.util.List;
  * The MI hatches built into a greenhouse, read the way an MI multiblock reads its own: through
  * {@link HatchBlockEntity}'s {@code append*} methods, which hand out the hatch's own slots and energy
  * buffer. Items go into output hatches as MI's {@code CrafterComponent.putItemOutputs} puts them.
+ *
+ * @deprecated the greenhouse no longer takes item or fluid hatches; its I/O is the bottom corners
+ * ({@link GreenhouseIO}) and its energy hatches are read by {@link GrowerTrait} directly. Kept, unused.
  */
+@Deprecated
 final class GreenhouseHatches {
 
     final List<ConfigurableItemStack> itemOutputs = new ArrayList<>();
