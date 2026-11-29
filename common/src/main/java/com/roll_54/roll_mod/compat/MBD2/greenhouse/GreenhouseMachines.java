@@ -16,7 +16,13 @@ import com.lowdragmc.mbd2.common.machine.definition.config.ConfigMachineSettings
 import com.lowdragmc.mbd2.common.machine.definition.config.ConfigMultiblockSettings;
 import com.lowdragmc.mbd2.common.machine.definition.config.ConfigRecipeLogicSettings;
 import com.lowdragmc.mbd2.common.machine.definition.config.MachineState;
+import com.lowdragmc.mbd2.common.machine.definition.config.event.MachineStructureFormedEvent;
+import com.lowdragmc.mbd2.common.machine.definition.config.event.MachineStructureInvalidEvent;
 import com.lowdragmc.mbd2.common.machine.definition.config.event.MachineUseItemOnEvent;
+import com.lowdragmc.mbd2.common.machine.MBDMachine;
+import com.lowdragmc.lowdraglib2.utils.virtuallevel.TrackedDummyWorld;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import com.lowdragmc.mbd2.common.trait.fluid.FluidTankCapabilityTraitDefinition;
 import com.lowdragmc.mbd2.common.trait.item.ItemSlotCapabilityTraitDefinition;
 import com.roll_54.roll_mod.RollMod;
@@ -78,6 +84,9 @@ public class GreenhouseMachines {
     public GreenhouseMachines() {
         // Upgrades go in by right-click, which MBD2 reports on the game bus.
         NeoForge.EVENT_BUS.addListener(GreenhouseMachines::onUseItem);
+        // The "formed" toggle of MBD2's multiblock preview forms the structure in a virtual world.
+        NeoForge.EVENT_BUS.addListener(GreenhouseMachines::onPreviewFormed);
+        NeoForge.EVENT_BUS.addListener(GreenhouseMachines::onPreviewInvalid);
     }
 
     @SubscribeEvent
@@ -219,6 +228,31 @@ public class GreenhouseMachines {
                 .sorted(java.util.Comparator.comparing(entry -> entry.getKey().location().toString()))
                 .map(java.util.Map.Entry::getValue)
                 .toArray(Block[]::new);
+    }
+
+    // ── Preview ─────────────────────────────────────────────────────────────
+
+    /**
+     * In the real world {@link GrowerTrait#clientTick} hides the formed structure's blocks from the chunk
+     * renderer. A preview scene (MBD2's multiblock page in EMI/JEI/TEI) draws its own virtual world and never
+     * ticks the machine, so its blocks are hidden here, when the preview's toggle forms the structure.
+     */
+    private static void onPreviewFormed(MachineStructureFormedEvent event) {
+        MBDMachine machine = event.getMachine();
+        if (!CONTROLLER_ID.equals(machine.getDefinition().id()) || !isPreviewWorld(machine.getLevel())) return;
+        Direction front = machine.getFrontFacing().orElse(null);
+        if (front == null || front.getAxis().isVertical()) return;
+        HiddenStructureBlocks.setInScene(machine.getLevel(), machine.getPos(), GreenhouseStructure.blocks(machine.getPos(), front));
+    }
+
+    private static void onPreviewInvalid(MachineStructureInvalidEvent event) {
+        MBDMachine machine = event.getMachine();
+        if (!CONTROLLER_ID.equals(machine.getDefinition().id()) || !isPreviewWorld(machine.getLevel())) return;
+        HiddenStructureBlocks.clearInScene(machine.getLevel(), machine.getPos());
+    }
+
+    private static boolean isPreviewWorld(Level level) {
+        return level instanceof TrackedDummyWorld;
     }
 
     // ── Upgrades ────────────────────────────────────────────────────────────

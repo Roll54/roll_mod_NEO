@@ -28,7 +28,8 @@
     "mi.MIForceRuntimeResourcesMixin",
     "maintenance.ConnectScreenMixin",
     "radio.RadioStreamCloseMixin",
-    "greenhouse.SectionCompilerHideMixin"
+    "greenhouse.SectionCompilerHideMixin",
+    "greenhouse.WorldSceneRendererHideMixin"
   ],
   "injectors": {
     "defaultRequire": 1
