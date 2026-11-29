@@ -3204,7 +3204,7 @@
   "jei.roll_mod.ev_greenhouse_yield.chance": "Шанс за збір: %s",
   "jei.roll_mod.ev_greenhouse_yield.amount": "Кількість за випадіння: %s-%s",
   "jei.roll_mod.ev_greenhouse_yield.per_gain": "Gain %s-%s (%s зборів): %s у середньому",
-  "jei.roll_mod.ev_greenhouse_yield.cycle": "Відростання: %s (growth 1), %s (growth 20)",
+  "jei.roll_mod.ev_greenhouse_yield.cycle": "Відростання: %s (growth 1), %s (growth 10)",
   "jei.roll_mod.ev_greenhouse_yield.energy": "при %s EU/t, швидше з покращеннями",
   "gtmogs.jei.ore_vein_diagram.spawn_range": "Діапазон висоти генерації",
   "gtmogs.jei.ore_vein_diagram.weight": "Вага генерації: %s",

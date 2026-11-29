@@ -1,6 +1,30 @@
 {
-    "parent": "minecraft:block/cube_all",
+    "parent": "minecraft:block/block",
+    "render_type": "minecraft:cutout",
     "textures": {
-        "all": "modern_industrialization:block/highly_advanced_machine_hull"
-    }
+        "particle": "modern_industrialization:block/highly_advanced_machine_hull",
+        "hull": "modern_industrialization:block/highly_advanced_machine_hull",
+        "front": "yet_another_industrialization:block/machines/arboreous_greenhouse/overlay_front"
+    },
+    "elements": [
+        {
+            "from": [0, 0, 0],
+            "to": [16, 16, 16],
+            "faces": {
+                "down":  {"uv": [0, 0, 16, 16], "texture": "#hull", "cullface": "down"},
+                "up":    {"uv": [0, 0, 16, 16], "texture": "#hull", "cullface": "up"},
+                "north": {"uv": [0, 0, 16, 16], "texture": "#hull", "cullface": "north"},
+                "south": {"uv": [0, 0, 16, 16], "texture": "#hull", "cullface": "south"},
+                "west":  {"uv": [0, 0, 16, 16], "texture": "#hull", "cullface": "west"},
+                "east":  {"uv": [0, 0, 16, 16], "texture": "#hull", "cullface": "east"}
+            }
+        },
+        {
+            "from": [0, 0, -0.01],
+            "to": [16, 16, -0.01],
+            "faces": {
+                "north": {"uv": [0, 0, 16, 16], "texture": "#front", "cullface": "north"}
+            }
+        }
+    ]
 }

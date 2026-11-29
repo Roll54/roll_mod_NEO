@@ -40,19 +40,10 @@ public class GreenhouseYieldCategory implements IRecipeCategory<GreenhouseYieldR
     public static final RecipeType<GreenhouseYieldRecipe> TYPE =
             RecipeType.create(RollMod.MODID, "ev_greenhouse_yield", GreenhouseYieldRecipe.class);
 
-    private static final int WIDTH = 176;
-    private static final int SLOT = 18;
-    private static final int PRODUCTS_X = 40;
-    /** As many product columns as fit beside the seed. */
-    private static final int MAX_PRODUCTS = (WIDTH - PRODUCTS_X) / SLOT;
-    private static final int TABLE_Y = 24;
-    private static final int LINE = 10;
     /** Gains grouped by equal rolls: 1-2, 3-5, 6-8, 9-10. */
-    private static final int[][] GAIN_GROUPS = { {1, 2}, {3, 5}, {6, 8}, {9, 10} };
-    private static final int HEIGHT = TABLE_Y + (GAIN_GROUPS.length + 1) * LINE + 2 * LINE + 4;
-
-    private static final int COLOR_TEXT = 0xFF404040;
-    private static final int COLOR_DIM = 0xFF707070;
+    private static final int[][] GAIN_GROUPS = GreenhouseYieldRecipe.GAIN_GROUPS;
+    private static final int LINE = GreenhouseYieldLayout.LINE;
+    private static final int PAD = GreenhouseYieldLayout.PAD;
 
     private final IDrawable icon;
 
@@ -83,12 +74,12 @@ public class GreenhouseYieldCategory implements IRecipeCategory<GreenhouseYieldR
 
     @Override
     public int getWidth() {
-        return WIDTH;
+        return GreenhouseYieldLayout.WIDTH;
     }
 
     @Override
     public int getHeight() {
-        return HEIGHT;
+        return GreenhouseYieldLayout.height();
     }
 
     @Override
@@ -97,9 +88,9 @@ public class GreenhouseYieldCategory implements IRecipeCategory<GreenhouseYieldR
                 .setStandardSlotBackground()
                 .addItemStack(recipe.seed());
         List<AgriProduct> products = recipe.products();
-        for (int i = 0; i < Math.min(products.size(), MAX_PRODUCTS); i++) {
+        for (int i = 0; i < Math.min(products.size(), GreenhouseYieldLayout.maxProducts()); i++) {
             AgriProduct product = products.get(i);
-            builder.addSlot(RecipeIngredientRole.OUTPUT, PRODUCTS_X + i * SLOT, 3)
+            builder.addSlot(RecipeIngredientRole.OUTPUT, GreenhouseYieldLayout.slotX(i), 3)
                     .setStandardSlotBackground()
                     .addItemStacks(GreenhouseYieldRecipe.stacks(product))
                     .addRichTooltipCallback((view, tooltip) -> {
@@ -121,28 +112,33 @@ public class GreenhouseYieldCategory implements IRecipeCategory<GreenhouseYieldR
     public void draw(@NotNull GreenhouseYieldRecipe recipe, @NotNull IRecipeSlotsView recipeSlotsView,
                      @NotNull GuiGraphics gui, double mouseX, double mouseY) {
         Font font = Minecraft.getInstance().font;
-        gui.drawString(font, Component.translatable("jei.roll_mod.ev_greenhouse_yield.header"), 4, TABLE_Y, COLOR_DIM, false);
-
-        List<AgriProduct> products = recipe.products();
-        int columns = Math.min(products.size(), MAX_PRODUCTS);
-        for (int row = 0; row < GAIN_GROUPS.length; row++) {
-            int[] group = GAIN_GROUPS[row];
-            int rolls = GreenhouseGrowth.harvestRolls(group[0]);
-            int y = TABLE_Y + (row + 1) * LINE;
-            gui.drawString(font, group[0] + "-" + group[1] + " ×" + rolls, 4, y, COLOR_TEXT, false);
-            for (int i = 0; i < columns; i++) {
-                String value = number(GreenhouseYieldRecipe.expected(products.get(i), rolls));
-                int x = PRODUCTS_X + i * SLOT + (SLOT - font.width(value)) / 2;
-                gui.drawString(font, value, x, y, COLOR_TEXT, false);
-            }
+        int text = GreenhouseYieldLayout.text(), dim = GreenhouseYieldLayout.dim();
+        int y = GreenhouseYieldLayout.TOP;
+        for (var line : GreenhouseYieldLayout.wrap(GreenhouseYieldLayout.header())) {
+            gui.drawString(font, line, PAD, y, dim, false);
+            y += LINE;
         }
 
-        int y = TABLE_Y + (GAIN_GROUPS.length + 1) * LINE + 2;
-        gui.drawString(font, Component.translatable("jei.roll_mod.ev_greenhouse_yield.cycle",
-                time(GreenhouseGrowth.cycleTicks(recipe.plant(), 1)),
-                time(GreenhouseGrowth.cycleTicks(recipe.plant(), 10))), 4, y, COLOR_TEXT, false);
-        gui.drawString(font, Component.translatable("jei.roll_mod.ev_greenhouse_yield.energy",
-                String.format(Locale.ROOT, "%,d", GreenhouseSettings.RECIPE_EU)), 4, y + LINE, COLOR_DIM, false);
+        List<AgriProduct> products = recipe.products();
+        int columns = Math.min(products.size(), GreenhouseYieldLayout.maxProducts());
+        for (int[] group : GAIN_GROUPS) {
+            int rolls = GreenhouseGrowth.harvestRolls(group[0]);
+            gui.drawString(font, GreenhouseYieldLayout.label(group), PAD, y, text, false);
+            for (int i = 0; i < columns; i++) {
+                String value = GreenhouseYieldLayout.value(GreenhouseYieldRecipe.expected(products.get(i), rolls));
+                gui.drawString(font, value, GreenhouseYieldLayout.columnCentre(i) - font.width(value) / 2, y, text, false);
+            }
+            y += LINE;
+        }
+
+        y = GreenhouseYieldLayout.footerY();
+        List<Boolean> dimmed = new java.util.ArrayList<>();
+        var lines = GreenhouseYieldLayout.footer(GreenhouseGrowth.cycleTicks(recipe.plant(), 1),
+                GreenhouseGrowth.cycleTicks(recipe.plant(), 10), dimmed);
+        for (int i = 0; i < lines.size(); i++) {
+            gui.drawString(font, lines.get(i), PAD, y, dimmed.get(i) ? dim : text, false);
+            y += LINE;
+        }
     }
 
     private static String percent(double chance) {

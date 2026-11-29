@@ -61,7 +61,8 @@ public class GrowerTraitDefinition extends TraitDefinition implements IUIProvide
 
     public static final int LINE_HEIGHT = 10;
     public static final int LINE_GAP = 2;
-    public static final int WIDTH = 64;
+    /** The status block spans the panel under the slots: room for each line whole, no scrolling. */
+    public static final int WIDTH = 160;
     public static final int HEIGHT = 4 * LINE_HEIGHT + 3 * LINE_GAP;
 
     @Override
@@ -91,8 +92,8 @@ public class GrowerTraitDefinition extends TraitDefinition implements IUIProvide
     // ── GUI ─────────────────────────────────────────────────────────────────
 
     /**
-     * Status, stage, EU/t and upgrade lines. Single lines that may outgrow the narrow column, so
-     * they scroll ({@link TextWrap#ROLL}) instead of overflowing, centred in their row.
+     * Status, stage, EU/t and upgrade lines, each at a fixed place in the full-width block under the slots, centred in
+     * its row. They stay put: a line too long is cut at the block's edge ({@link TextWrap#HIDE}), never scrolled.
      */
     @Override
     public void createTraitUITemplate(UIElement container) {
@@ -101,7 +102,7 @@ public class GrowerTraitDefinition extends TraitDefinition implements IUIProvide
             Label label = new Label();
             label.setId(widgetId(lines[i]));
             label.setText(Component.empty());
-            label.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.ROLL));
+            label.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
             container.addChild(place(label, 0, i * (LINE_HEIGHT + LINE_GAP), WIDTH, LINE_HEIGHT));
         }
     }
@@ -145,8 +146,8 @@ public class GrowerTraitDefinition extends TraitDefinition implements IUIProvide
             if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
                 bar.barContainer.layout(l -> l.paddingAll(0));
                 bar.barContainer.style(s -> s.backgroundTexture(IGuiTexture.EMPTY));
-                bar.barBackground.style(s -> s.backgroundTexture(new GreenhouseArrowTexture(0.35f)));
-                bar.bar.style(s -> s.backgroundTexture(new GreenhouseArrowTexture(1f)));
+                bar.barBackground.style(s -> s.backgroundTexture(new GreenhouseArrowTexture(false)));
+                bar.bar.style(s -> s.backgroundTexture(new GreenhouseArrowTexture(true)));
                 bar.style(s -> s.backgroundTexture(IGuiTexture.EMPTY));
             }
         });

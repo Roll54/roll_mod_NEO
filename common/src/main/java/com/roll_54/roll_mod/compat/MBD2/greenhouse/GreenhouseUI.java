@@ -18,9 +18,13 @@ import com.roll_54.roll_mod.economy.vendingblock.gui.VendorUIHelper;
  * <pre>
  *   +----------------------------------------------+
  *   |  <machine name>                              |
- *   |  [SEED]          [OUT][OUT]   status         |
- *   |         ====>    [OUT][OUT]   stage n / m    |
- *   |  [SOIL]          [== NPK ==]  EU/t, upgrades |
+ *   |  [SEED]          [OUT][OUT]                  |
+ *   |         ====>    [OUT][OUT]                  |
+ *   |  [SOIL]          [== NPK ==]                 |
+ *   |  status                                      |
+ *   |  stage n / m                                 |
+ *   |  EU/t                                        |
+ *   |  upgrades                                    |
  *   |  [ player inventory + hotbar ]               |
  *   +----------------------------------------------+
  * </pre>
@@ -32,7 +36,7 @@ import com.roll_54.roll_mod.economy.vendingblock.gui.VendorUIHelper;
 public final class GreenhouseUI {
 
     public static final int PANEL_WIDTH = 176;
-    public static final int PANEL_HEIGHT = 170;
+    public static final int PANEL_HEIGHT = 216;
 
     private static final int SLOT = VendorUIHelper.SLOT_SIZE;
     private static final int GAP = 4;
@@ -50,10 +54,11 @@ public final class GreenhouseUI {
     private static final int OUTPUT_Y = TOP;
     private static final int TANK_Y = OUTPUT_Y + 2 * SLOT + GAP;
     private static final int TANK_HEIGHT = 14;
-    /** Status lines in the space right of the grid, 8px from the panel edge. */
-    private static final int INFO_X = OUTPUT_X + 2 * SLOT + 6;
+    /** Status lines in a fixed block across the panel under the slots and the gauge, 8px from its edges. */
+    private static final int INFO_X = 8;
+    private static final int INFO_Y = TANK_Y + TANK_HEIGHT + 6;
     private static final int INVENTORY_X = 8;
-    private static final int INVENTORY_Y = 86;
+    private static final int INVENTORY_Y = INFO_Y + GrowerTraitDefinition.HEIGHT + 6;
 
     private GreenhouseUI() {}
 
@@ -84,7 +89,7 @@ public final class GreenhouseUI {
 
         UIElement info = new UIElement();
         grower.createTraitUITemplate(info);
-        root.addChild(VendorUIHelper.abs(info, INFO_X, TOP, GrowerTraitDefinition.WIDTH, GrowerTraitDefinition.HEIGHT));
+        root.addChild(VendorUIHelper.abs(info, INFO_X, INFO_Y, GrowerTraitDefinition.WIDTH, GrowerTraitDefinition.HEIGHT));
 
         root.addChild(VendorUIHelper.playerInventory(INVENTORY_X, INVENTORY_Y));
         return UITemplate.of(root, StylesheetManager.MC_MERGED, StylesheetManager.GDP_MERGED);

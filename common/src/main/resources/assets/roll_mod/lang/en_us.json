@@ -3191,7 +3191,7 @@
   "jei.roll_mod.ev_greenhouse_yield.chance": "Chance per roll: %s",
   "jei.roll_mod.ev_greenhouse_yield.amount": "Amount per drop: %s-%s",
   "jei.roll_mod.ev_greenhouse_yield.per_gain": "Gain %s-%s (%s rolls): %s on average",
-  "jei.roll_mod.ev_greenhouse_yield.cycle": "Regrowth: %s (growth 1), %s (growth 20)",
+  "jei.roll_mod.ev_greenhouse_yield.cycle": "Regrowth: %s (growth 1), %s (growth 10)",
   "jei.roll_mod.ev_greenhouse_yield.energy": "at %s EU/t, faster with upgrades",
   "gtmogs.jei.ore_vein_diagram.spawn_range": "Generation height range",
   "gtmogs.jei.ore_vein_diagram.weight": "Generation weight: %s",
