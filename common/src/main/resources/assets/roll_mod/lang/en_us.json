@@ -3795,5 +3795,10 @@
   "gui.roll_mod.prospect_map.vein_name": "%s vein:",
   "gui.roll_mod.prospect_map.vein_count": "%s vein: %s",
   "gui.roll_mod.prospect_map.ore_count": "%s %s",
-  "gui.roll_mod.prospect_map.vein_unknown": "Unknown"
+  "gui.roll_mod.prospect_map.vein_unknown": "Unknown",
+  "item.roll_mod.heartupgrade_sculk_regeneration": "Sculk Powered Regeneration Unit",
+  "tooltip.roll_mod.heartupgrade_sculk_regeneration.desc.1": "+15 hearts of max health",
+  "tooltip.roll_mod.heartupgrade_sculk_regeneration.desc.2": "Stored sculk absorbs 15% of damage taken. Refill with Sculk Injections",
+  "item.roll_mod.sculk_injection": "Sculk Injection",
+  "item.roll_mod.sculk_injection.desc": "Fills a Sculk Powered Regeneration Unit with 5000 sculk points"
 }

@@ -249,6 +249,7 @@ public final class RollModClient {
             for (PlayerSkin.Model skinModel : List.of(PlayerSkin.Model.WIDE, PlayerSkin.Model.SLIM)) {
                 if (event.getSkin(skinModel) instanceof PlayerRenderer playerRenderer) {
                     playerRenderer.addLayer(new CyberwareSkinLayer(playerRenderer));
+                    playerRenderer.addLayer(new com.roll_54.roll_mod_client.client.skin.SculkSkinLayer(playerRenderer));
                 }
             }
         }

@@ -225,6 +225,14 @@ public class RolltemModelProvider extends ItemModelProvider {
                 .parent(new ModelFile.UncheckedModelFile("item/generated"))
                 .texture("layer0", ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "item/cyberware/lungsupgrade_sulfur_resistance"));
 
+        getBuilder(ItemRegistry.HEARTUPGRADE_SCULK_REGENERATION.get().toString())
+                .parent(new ModelFile.UncheckedModelFile("item/generated"))
+                .texture("layer0", ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "item/curio/nanomachines"));
+
+        getBuilder(ItemRegistry.SCULK_INJECTION.get().toString())
+                .parent(new ModelFile.UncheckedModelFile("item/generated"))
+                .texture("layer0", ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "item/cyberware/sculk_injection"));
+
         getBuilder(ItemRegistry.BODYUPGRADE_AERIAL_MINING.get().toString())
                 .parent(new ModelFile.UncheckedModelFile("item/generated"))
                 .texture("layer0", ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "item/cyberware/bodyupgrade_aerial_mining"));

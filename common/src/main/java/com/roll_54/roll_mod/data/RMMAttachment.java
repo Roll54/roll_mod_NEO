@@ -91,6 +91,21 @@ public class RMMAttachment {
     );
 
     /**
+     * The Sculk Powered Regeneration Unit's sculk points and skin overlay coverage. Synced to the
+     * player and to everyone tracking them, since others see the overlay. Not copyOnDeath: kept
+     * through death only when Create Cybernetics keeps cyberware (SculkRegenEvents#onPlayerClone).
+     */
+    public static final AttachmentType<com.roll_54.roll_mod.compat.createcybernetics.sculk.SculkStorageData> SCULK_STORAGE =
+            AttachmentType.builder(com.roll_54.roll_mod.compat.createcybernetics.sculk.SculkStorageData::new)
+                    .serialize(com.roll_54.roll_mod.compat.createcybernetics.sculk.SculkStorageData.CODEC)
+                    .sync(com.roll_54.roll_mod.compat.createcybernetics.sculk.SculkStorageData.STREAM_CODEC)
+                    .build();
+
+    static {
+        ATTACHMENT_TYPES.register("sculk_storage", () -> SCULK_STORAGE);
+    }
+
+    /**
      * No serialization (NOT!!!! PERSISTENT)
      private static final Supplier<AttachmentType<SomeCache>> SOME_CACHE = ATTACHMENT_TYPES.register(
      "some_cache", () -> AttachmentType.builder(() -> new SomeCache()).build()

@@ -2350,6 +2350,32 @@ public class ItemRegistry {
                         }
                     });
 
+    // +15 hearts; stored sculk (filled by SCULK_INJECTION) absorbs part of each hit. See compat/createcybernetics/sculk.
+    public static final DeferredHolder<Item, com.roll_54.roll_mod.items.cyberware.SculkRegenerationUnitItem> HEARTUPGRADE_SCULK_REGENERATION =
+            ITEMS.register("heartupgrade_sculk_regeneration",
+                    () -> new com.roll_54.roll_mod.items.cyberware.SculkRegenerationUnitItem(new Item.Properties().stacksTo(1), 8) {
+                        @Override
+                        public void appendHoverText(ItemStack stack, Item.TooltipContext context,
+                                                    List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+                            tooltipComponents.add(Component.translatable("tooltip.createcybernetics.wetwareupgrades_tooltip"));
+                            if (Screen.hasShiftDown()) {
+                                tooltipComponents.add(Component.translatable(
+                                        "tooltip.roll_mod.heartupgrade_sculk_regeneration.desc.1").withStyle(ChatFormatting.GRAY));
+                                tooltipComponents.add(Component.translatable(
+                                        "tooltip.roll_mod.heartupgrade_sculk_regeneration.desc.2").withStyle(ChatFormatting.GRAY));
+                                tooltipComponents.add(Component.translatable(
+                                        "tooltip.createcybernetics.humanity", getHumanityCost()).withStyle(ChatFormatting.GOLD));
+                            } else {
+                                tooltipComponents.add(Component.translatable("tooltip.createcybernetics.hold_shift_down"));
+                            }
+                            super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
+                        }
+                    });
+
+    public static final DeferredHolder<Item, com.roll_54.roll_mod.items.cyberware.SculkInjectionItem> SCULK_INJECTION =
+            ITEMS.register("sculk_injection",
+                    () -> new com.roll_54.roll_mod.items.cyberware.SculkInjectionItem(new Item.Properties().stacksTo(16)));
+
     // No airborne mining slowdown while installed; see minestar/perks/FlightMiningSpeed.
     public static final DeferredHolder<Item, AerialMiningStabilizerItem> BODYUPGRADE_AERIAL_MINING =
             ITEMS.register("bodyupgrade_aerial_mining",
