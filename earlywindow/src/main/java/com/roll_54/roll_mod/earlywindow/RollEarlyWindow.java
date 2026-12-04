@@ -52,6 +52,7 @@ public class RollEarlyWindow extends DisplayWindow {
 
     @Override
     public Runnable initialize(String[] arguments) {
+        disableNvidiaThreadedOptimizations();
         tick = super.initialize(arguments);
         try {
             install();
@@ -59,6 +60,39 @@ public class RollEarlyWindow extends DisplayWindow {
             LOGGER.error("Could not set up the roll_mod loading screen; NeoForge's stays", t);
         }
         return tick;
+    }
+
+    private static final String NV_THREADED = "__GL_THREADED_OPTIMIZATIONS";
+
+    /**
+     * Turns off the NVIDIA driver's threaded optimizations on Linux, before this window creates the
+     * GL context (the driver reads the variable then).
+     *
+     * <p>With them on, the driver runs GL work on a thread of its own, and Minecraft's GL debug
+     * callback, which is not synchronous, gets called on that thread, so LWJGL attaches it to the JVM.
+     * When the game exits, the driver's exit-time cleanup waits for that thread, while the thread waits
+     * on the JVM to let it detach, which the exiting JVM never does. The window closes but the process
+     * stays, and the launcher will not start the game again.
+     *
+     * <p>Sodium sets the same variable on Linux, but only once mods load, long after this window made
+     * the context, so its fix comes too late. A value the player set themselves is left alone.
+     */
+    private static void disableNvidiaThreadedOptimizations() {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("linux")) return;
+        if (System.getenv(NV_THREADED) != null) return;
+        try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
+            java.lang.foreign.Linker linker = java.lang.foreign.Linker.nativeLinker();
+            java.lang.invoke.MethodHandle setenv = linker.downcallHandle(
+                    linker.defaultLookup().find("setenv").orElseThrow(),
+                    java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_INT,
+                            java.lang.foreign.ValueLayout.ADDRESS, java.lang.foreign.ValueLayout.ADDRESS,
+                            java.lang.foreign.ValueLayout.JAVA_INT));
+            int result = (int) setenv.invokeExact(arena.allocateFrom(NV_THREADED), arena.allocateFrom("0"), 1);
+            if (result == 0) LOGGER.info("Set {}=0 so the game can exit cleanly on NVIDIA drivers", NV_THREADED);
+            else LOGGER.warn("Could not set {}=0 (setenv returned {})", NV_THREADED, result);
+        } catch (Throwable t) {
+            LOGGER.warn("Could not set {}=0; the game may not exit cleanly on NVIDIA drivers", NV_THREADED, t);
+        }
     }
 
     /**
