@@ -139,9 +139,47 @@ public final class BattlePassTab {
         tasks.viewPort(v -> v.layout(l -> l.paddingAll(7)));
         tasks.viewContainer(c -> c.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100)));
         tasks.setDisplay(false);
+        // Under the track: one button jumps to the last free level reached and, pressed again, back to where the
+        // track was; the other goes to level 1. Kept clear of the row's edges so the bevelled faces are not clipped.
+        float[] returnTo = {Float.NaN};
+        Button toMine = new Button();
+        toMine.setText(Component.translatable("gui.roll_mod.battlepass.jump.current"));
+        toMine.layout(l -> l.flexBasis(0).flexGrow(1).heightPercent(100).paddingAll(0));
+        HubSection.centreCaption(toMine);
+        toMine.addEventListener(UIEvents.HOVER_TOOLTIPS, e -> e.hoverTooltips = new HoverTooltips(List.of(
+                Component.translatable("gui.roll_mod.battlepass.jump.current.tip")), null, null, ItemStack.EMPTY));
+        toMine.setOnClick(e -> {
+            if (!Float.isNaN(returnTo[0])) {
+                track.horizontalScroller.setNormalizedValue(returnTo[0]);
+                returnTo[0] = Float.NaN;
+                toMine.setText(Component.translatable("gui.roll_mod.battlepass.jump.current"));
+                return;
+            }
+            float now = track.horizontalScroller.getNormalizedValue();
+            returnTo[0] = Float.isNaN(now) ? 0 : now;
+            scrollTrackTo(track, freeX(Math.max(1, reachedFree(ClientBattlePassCache.DATA))));
+            toMine.setText(Component.translatable("gui.roll_mod.battlepass.jump.back"));
+        });
+        Button toFirst = new Button();
+        toFirst.setText(Component.translatable("gui.roll_mod.battlepass.jump.first"));
+        toFirst.layout(l -> l.flexBasis(0).flexGrow(1).heightPercent(100).paddingAll(0));
+        HubSection.centreCaption(toFirst);
+        toFirst.setOnClick(e -> {
+            track.horizontalScroller.setNormalizedValue(0);
+            // Moved away on purpose: the other button starts over from here.
+            returnTo[0] = Float.NaN;
+            toMine.setText(Component.translatable("gui.roll_mod.battlepass.jump.current"));
+        });
+        UIElement jumps = new UIElement();
+        // The two share the whole space under the track, half each; 2px clear of its edges for the bevelled faces.
+        jumps.layout(l -> l.flexDirection(FlexDirection.ROW).widthPercent(100).flexBasis(0).flexGrow(1)
+                .minHeight(20).gapColumn(4).paddingAll(2));
+        jumps.setOverflowVisible(true);
+        jumps.addChildren(toFirst, toMine);
+
         UIElement pass = new UIElement();
         pass.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).flexBasis(0).flexGrow(1).gapRow(3));
-        pass.addChildren(summary, track);
+        pass.addChildren(summary, track, jumps);
         // The tasks moved to the Daily Tasks tab (Weekly / Seasonal); the flip button is kept but no longer shown.
         boolean[] showTasks = {false};
         Button tasksButton = new Button();
@@ -221,15 +259,39 @@ public final class BattlePassTab {
         return root;
     }
 
+    /**
+     * The jump buttons' old fixed width.
+     * @deprecated they now share the space under the track; kept, not deleted.
+     */
+    @Deprecated
+    private static final int JUMP_W = 110;
+
+    /** The free level the synced points reach (the early levels cost less, see {@code BattlePassConfig.firstLevelCosts}). */
+    private static int reachedFree(CompoundTag data) {
+        return BattlePassConfig.freeLevel(data.getLong("points"), data.getIntArray("firstCosts"),
+                Math.max(1, data.getInt("ppl")));
+    }
+
+    /** Scrolls the track so canvas x {@code x} is in the middle of the view (as far as the ends allow). */
+    private static void scrollTrackTo(ScrollerView track, int x) {
+        float port = track.viewPort.getContentWidth();
+        float range = track.getContainerWidth() - port;
+        if (range <= 0 || port <= 0) return;
+        float target = Math.max(0, Math.min(range, x - port / 2f));
+        track.horizontalScroller.setNormalizedValue(target / range);
+    }
+
     /* ------------------------------------------------------ summary ------------------------------------------------ */
 
     private static void fillSummary(Label summary, CompoundTag data) {
         long points = data.getLong("points");
         int ppl = Math.max(1, data.getInt("ppl"));
+        int[] first = data.getIntArray("firstCosts");
         int pplPrime = Math.max(1, data.getInt("pplPrime"));
-        int free = (int) Math.min(BattlePassConfig.FREE_LEVELS, points / ppl);
-        int prime = (int) Math.min(BattlePassConfig.PRIME_LEVELS, points / pplPrime);
-        long next = free >= BattlePassConfig.FREE_LEVELS ? 0 : (long) (free + 1) * ppl - points;
+        int free = BattlePassConfig.freeLevel(points, first, ppl);
+        int prime = BattlePassConfig.primeLevel(points, first, pplPrime);
+        long next = free >= BattlePassConfig.FREE_LEVELS ? 0
+                : BattlePassConfig.freeThreshold(free + 1, first, ppl) - points;
         summary.setText(Component.translatable("gui.roll_mod.battlepass.summary", data.getInt("season"), points,
                 free, BattlePassConfig.FREE_LEVELS, next, prime, BattlePassConfig.PRIME_LEVELS)
                 .withStyle(ChatFormatting.GRAY));
@@ -253,6 +315,8 @@ public final class BattlePassTab {
 
         long points = data.getLong("points");
         int ppl = Math.max(1, data.getInt("ppl"));
+        // The free track's first levels cost less than ppl (BattlePassConfig.firstLevelCosts).
+        int[] first = data.getIntArray("firstCosts");
         int pplPrime = Math.max(1, data.getInt("pplPrime"));
         long[] claimedFree = data.getLongArray("claimedFree");
         long claimedPrime = data.getLong("claimedPrime");
@@ -266,18 +330,20 @@ public final class BattlePassTab {
         for (int k = 1; k < BattlePassConfig.FREE_LEVELS; k++) {
             int left = (k - 1) * COL + COL / 2 + size(k, false) / 2;
             int right = k * COL + COL / 2 - size(k + 1, false) / 2;
-            canvas.addChild(segment(left, right, freeMid, points - (long) k * ppl, ppl, false));
+            canvas.addChild(segment(left, right, freeMid, points - BattlePassConfig.freeThreshold(k, first, ppl),
+                    BattlePassConfig.freeCost(k + 1, first, ppl), false));
         }
         for (int k = 1; k < BattlePassConfig.PRIME_LEVELS; k++) {
             int left = primeX(k) + size(k, true) / 2;
             int right = primeX(k + 1) - size(k + 1, true) / 2;
-            canvas.addChild(segment(left, right, primeMid, points - (long) k * pplPrime, pplPrime, true));
+            canvas.addChild(segment(left, right, primeMid, points - BattlePassConfig.primeThreshold(k, first, pplPrime),
+                    BattlePassConfig.primeCost(k + 1, first, pplPrime), true));
         }
 
         for (int level = 1; level <= BattlePassConfig.FREE_LEVELS && level <= free.size(); level++) {
             int i = level - 1;
             boolean claimed = claimedFree.length > (i >> 6) && (claimedFree[i >> 6] & (1L << (i & 63))) != 0;
-            boolean reached = points >= (long) level * ppl;
+            boolean reached = points >= BattlePassConfig.freeThreshold(level, first, ppl);
             boolean gated = (open & (1 << (i / BattlePassConfig.FREE_PER_BLOCK))) == 0;
             canvas.addChild(node(level, false, free.get(i), i * COL + COL / 2, freeMid, claimed, reached, gated, true,
                     size(level, false), picker));
@@ -286,7 +352,7 @@ public final class BattlePassTab {
         for (int level = 1; level <= BattlePassConfig.PRIME_LEVELS && level <= prime.size(); level++) {
             int i = level - 1;
             boolean claimed = (claimedPrime & (1L << i)) != 0;
-            boolean reached = points >= (long) level * pplPrime;
+            boolean reached = points >= BattlePassConfig.primeThreshold(level, first, pplPrime);
             boolean gated = (open & (1 << (i / BattlePassConfig.PRIME_PER_BLOCK))) == 0;
             canvas.addChild(node(level, true, prime.get(i), primeX(level), primeMid, claimed, reached, gated, isPrime,
                     size(level, true), picker));

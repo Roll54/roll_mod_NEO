@@ -83,7 +83,7 @@ public final class TaskSettings {
 
         public Made() {}
 
-        ConfiguredTask task() {
+        public ConfiguredTask task() {
             DailyTaskHook h;
             try {
                 h = DailyTaskHook.valueOf(hook.toUpperCase(Locale.ROOT));
@@ -172,6 +172,51 @@ public final class TaskSettings {
     /** Per code task id, another team multiplier: 0 the usual (+1 per member), 1 none, more compounds per member. */
     public Map<String, Double> multipliers = new LinkedHashMap<>();
     public List<Made> made = new ArrayList<>();
+    /**
+     * Battle-pass-only tasks (the pass's own challenges, the epic Tide fish, a made task marked pass-only) let onto the
+     * daily board as well. Without an entry here such a task stays off the board, as it always was.
+     */
+    public List<String> passDaily = new ArrayList<>();
+    /**
+     * Code tasks "deleted" in the editor. A code task cannot be removed from the game, so it is hidden instead: never
+     * drawn for the daily board, taken out of the weekly and seasonal pools, and listed in the editor only on request.
+     */
+    public List<String> hidden = new ArrayList<>();
+    /** Per code task id, another title, description or icon; a blank field keeps the task's own. */
+    public Map<String, Look> looks = new LinkedHashMap<>();
+
+    /** A code task's title, description and icon as set in the editor. */
+    public static final class Look {
+        public String title = "";
+        /** {@code %s} the amount, as a made task's description. */
+        public String desc = "";
+        /** An item id, or a {@code .png} resource. */
+        public String icon = "";
+
+        public Look() {}
+
+        public Look(String title, String desc, String icon) {
+            this.title = title == null ? "" : title;
+            this.desc = desc == null ? "" : desc;
+            this.icon = icon == null ? "" : icon.strip();
+        }
+
+        public boolean isEmpty() {
+            return title.isBlank() && desc.isBlank() && icon.isBlank();
+        }
+
+        public CompoundTag toTag() {
+            CompoundTag t = new CompoundTag();
+            t.putString("title", title);
+            t.putString("desc", desc);
+            t.putString("icon", icon);
+            return t;
+        }
+
+        public static Look of(CompoundTag t) {
+            return new Look(t.getString("title"), t.getString("desc"), t.getString("icon"));
+        }
+    }
 
     private static TaskSettings current;
 
@@ -192,6 +237,15 @@ public final class TaskSettings {
         if (settings.amounts == null) settings.amounts = new LinkedHashMap<>();
         if (settings.multipliers == null) settings.multipliers = new LinkedHashMap<>();
         if (settings.made == null) settings.made = new ArrayList<>();
+        if (settings.passDaily == null) settings.passDaily = new ArrayList<>();
+        if (settings.hidden == null) settings.hidden = new ArrayList<>();
+        if (settings.looks == null) settings.looks = new LinkedHashMap<>();
+        settings.looks.values().removeIf(java.util.Objects::isNull);
+        for (Look l : settings.looks.values()) {
+            if (l.title == null) l.title = "";
+            if (l.desc == null) l.desc = "";
+            if (l.icon == null) l.icon = "";
+        }
         for (Made m : settings.made) {
             if (m.desc == null) m.desc = "";
             if (m.requiredMod == null) m.requiredMod = "";
@@ -215,7 +269,7 @@ public final class TaskSettings {
     void apply() {
         List<ConfiguredTask> tasks = new ArrayList<>();
         for (Made m : made) tasks.add(m.task());
-        DailyTaskRegistry.applySettings(amounts, multipliers, tasks);
+        DailyTaskRegistry.applySettings(amounts, multipliers, looks, tasks);
     }
 
     public static int clampDaily(int count) {
@@ -225,6 +279,16 @@ public final class TaskSettings {
     /** Whether a code task is left out of the daily draw. Server side. */
     public static boolean dailyDisabled(String id) {
         return get().disabledDaily.contains(id);
+    }
+
+    /**
+     * Whether {@code task} may be drawn for the daily board: not switched off, not deleted (hidden), and — for a
+     * battle-pass-only task — let onto the board in the editor ({@link #passDaily}). Server side.
+     */
+    public static boolean dailyAllowed(DailyTask task) {
+        TaskSettings s = get();
+        if (s.disabledDaily.contains(task.id()) || s.hidden.contains(task.id())) return false;
+        return !task.battlePassOnly() || s.passDaily.contains(task.id());
     }
 
     @SubscribeEvent
@@ -257,6 +321,11 @@ public final class TaskSettings {
         ListTag madeTag = new ListTag();
         for (Made m : made) madeTag.add(m.toTag());
         tag.put("made", madeTag);
+        tag.put("passDaily", strings(passDaily));
+        tag.put("hidden", strings(hidden));
+        CompoundTag lookTag = new CompoundTag();
+        looks.forEach((id, look) -> lookTag.put(id, look.toTag()));
+        tag.put("looks", lookTag);
         BattlePassConfig bp = BattlePassConfig.get();
         CompoundTag cups = new CompoundTag();
         for (String key : CUP_KEYS) cups.putInt(key, cup(bp, key));
@@ -303,7 +372,18 @@ public final class TaskSettings {
         Map<String, Integer> amounts = amounts(tag);
         List<ConfiguredTask> tasks = new ArrayList<>();
         for (Made m : made(tag)) tasks.add(m.task());
-        DailyTaskRegistry.applySettings(amounts, multipliers(tag), tasks);
+        DailyTaskRegistry.applySettings(amounts, multipliers(tag), looks(tag), tasks);
+    }
+
+    /** The code tasks' titles, descriptions and icons from a synced tag. */
+    public static Map<String, Look> looks(CompoundTag tag) {
+        Map<String, Look> out = new LinkedHashMap<>();
+        CompoundTag a = tag.getCompound("looks");
+        for (String key : a.getAllKeys()) {
+            Look look = Look.of(a.getCompound(key));
+            if (!look.isEmpty()) out.put(key, look);
+        }
+        return out;
     }
 
     public static Map<String, Double> multipliers(CompoundTag tag) {
@@ -374,6 +454,19 @@ public final class TaskSettings {
             made.add(m);
         }
         settings.made = made;
+        java.util.Set<String> code = new java.util.HashSet<>();
+        for (DailyTask task : DailyTaskRegistry.scanned()) code.add(task.id());
+        java.util.Set<String> madeIds = new java.util.HashSet<>();
+        for (Made m : made) madeIds.add(m.id);
+        settings.passDaily = new ArrayList<>(strings(args, "passDaily"));
+        settings.passDaily.removeIf(id -> !code.contains(id) && !madeIds.contains(id));
+        // Only code tasks are hidden; a made task is simply removed from the list.
+        settings.hidden = new ArrayList<>(strings(args, "hidden"));
+        settings.hidden.removeIf(id -> !code.contains(id));
+        settings.looks = new LinkedHashMap<>();
+        looks(args).forEach((id, look) -> {
+            if (code.contains(id)) settings.looks.put(id, look);
+        });
         settings.save();
         settings.apply();
 
@@ -387,6 +480,10 @@ public final class TaskSettings {
         bp.weeklyDailies = new ArrayList<>(strings(args, "weeklyDailies"));
         bp.weeklyChallenges = new ArrayList<>(strings(args, "weeklyChallenges"));
         bp.seasonalChallenges = new ArrayList<>(strings(args, "seasonalChallenges"));
+        // A deleted (hidden) code task leaves the weekly and seasonal pools too.
+        bp.weeklyDailies.removeAll(settings.hidden);
+        bp.weeklyChallenges.removeAll(settings.hidden);
+        bp.seasonalChallenges.removeAll(settings.hidden);
         bp.save();
 
         for (ServerPlayer p : player.server.getPlayerList().getPlayers()) sync(p);
@@ -399,7 +496,7 @@ public final class TaskSettings {
     static final class ClientReset {
         @SubscribeEvent
         static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-            DailyTaskRegistry.applySettings(Map.of(), List.of());
+            DailyTaskRegistry.applySettings(Map.of(), Map.of(), Map.of(), List.of());
         }
     }
 }

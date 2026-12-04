@@ -282,9 +282,35 @@ public final class ModerationTab {
                 "gui.roll_mod.hub.moderation.tasks_page.rewards", 70, () -> dailiesPage[0] = 0);
         com.lowdragmc.lowdraglib2.gui.ui.elements.Button tasksPage = StaffUi.button(
                 "gui.roll_mod.hub.moderation.tasks_page.tasks", 70, () -> dailiesPage[0] = 1);
-        dailiesSwitch.addChildren(rewardsPage, tasksPage);
+        boolean[] dUndo = {false}, dRedo = {false};
+        com.lowdragmc.lowdraglib2.gui.ui.elements.Button dailiesUndo = StaffUi.button(
+                Component.literal("↶"), 20, () -> dUndo[0] = true);
+        hint(dailiesUndo, "gui.roll_mod.battlepass.admin.undo");
+        com.lowdragmc.lowdraglib2.gui.ui.elements.Button dailiesRedo = StaffUi.button(
+                Component.literal("↷"), 20, () -> dRedo[0] = true);
+        hint(dailiesRedo, "gui.roll_mod.battlepass.admin.redo");
+        dailiesSwitch.addChildren(dailiesUndo, dailiesRedo, rewardsPage, tasksPage);
         dailiesSwitch.setDisplay(false);
-        modeRow.addChildren(modeSelector, tpsLabel, dailiesSwitch);
+
+        // The battle pass mode's pages (points, rewards) and its undo / redo, in the same place.
+        UIElement battlePassSwitch = new UIElement();
+        battlePassSwitch.layout(l -> l.flexDirection(FlexDirection.ROW).gapColumn(3).height(ROW_H).flexShrink(0));
+        battlePassSwitch.setOverflowVisible(true);
+        int[] bpPageClick = {-1};
+        boolean[] bpUndo = {false}, bpRedo = {false};
+        com.lowdragmc.lowdraglib2.gui.ui.elements.Button bpUndoButton = StaffUi.button(
+                Component.literal("↶"), 20, () -> bpUndo[0] = true);
+        hint(bpUndoButton, "gui.roll_mod.battlepass.admin.undo");
+        com.lowdragmc.lowdraglib2.gui.ui.elements.Button bpRedoButton = StaffUi.button(
+                Component.literal("↷"), 20, () -> bpRedo[0] = true);
+        hint(bpRedoButton, "gui.roll_mod.battlepass.admin.redo");
+        com.lowdragmc.lowdraglib2.gui.ui.elements.Button bpPointsPage = StaffUi.button(
+                "gui.roll_mod.battlepass.admin.page.points", 60, () -> bpPageClick[0] = BattlePassAdminPanel.PAGE_POINTS);
+        com.lowdragmc.lowdraglib2.gui.ui.elements.Button bpRewardsPage = StaffUi.button(
+                "gui.roll_mod.battlepass.admin.page.rewards", 70, () -> bpPageClick[0] = BattlePassAdminPanel.PAGE_REWARDS);
+        battlePassSwitch.addChildren(bpUndoButton, bpRedoButton, bpPointsPage, bpRewardsPage);
+        battlePassSwitch.setDisplay(false);
+        modeRow.addChildren(modeSelector, tpsLabel, dailiesSwitch, battlePassSwitch);
 
         // Both panes live in one box and are stacked on top of each other; the inactive one is
         // squashed to nothing. See the class javadoc for why not setDisplay.
@@ -316,6 +342,11 @@ public final class ModerationTab {
         UIElement ticketsPane = pane();
         StaffModerationPanels staffPanels = new StaffModerationPanels(player.level().isClientSide(),
                 commandsPane, pollsPane, ticketsPane);
+        // Where a reward's item or skin is picked, beside the panel (see RewardSidePicker).
+        RewardSidePicker sidePicker = new RewardSidePicker(player.level().isClientSide());
+        UIElement pickerColumn = sidePicker.root;
+        pickerColumn.layout(l -> l.widthPercent(33).flexShrink(0).marginRight(GAP));
+        pickerColumn.setDisplay(false);
         UIElement battlePassPane = pane();
         QuestPicker battlePassPicker = new QuestPicker(id -> {});
         BattlePassAdminPanel battlePass = new BattlePassAdminPanel(battlePassPane, battlePassPicker,
@@ -405,7 +436,8 @@ public final class ModerationTab {
         body.layout(l -> l.flexDirection(FlexDirection.ROW).widthPercent(100).flexBasis(0)
                 .flexGrow(1).gapColumn(1));
         // The divider between the list and the panel: drag to resize, double-click to reset.
-        body.addChildren(left, HubSplit.handle("moderation", left, LIST_W, player.level().isClientSide()), right);
+        UIElement splitHandle = HubSplit.handle("moderation", left, LIST_W, player.level().isClientSide());
+        body.addChildren(left, splitHandle, pickerColumn, right);
 
         // Overlays last, so they cover everything.
         root.addChildren(HubSection.header("moderation", section), body,
@@ -470,6 +502,12 @@ public final class ModerationTab {
                     editingWarp[0] = false;
                 }
                 shownMode[0] = mode[0];
+                sidePicker.hide();
+                // Only the modes that list something have the left column; letters only in their own mode.
+                boolean hasList = mode[0] == MODE_PLAYERS || mode[0] == MODE_WARPS || mode[0] == MODE_LETTERS
+                        || mode[0] == MODE_KITS || mode[0] == MODE_DEATHS;
+                left.setDisplay(hasList);
+                splitHandle.setDisplay(hasList);
                 boolean playersMode = mode[0] == MODE_PLAYERS;
                 filters.layout(l -> l.height(playersMode ? ROW_H : 0));
                 // Clipped only while squashed: shown, the buttons' bevelled edges (drawn a pixel past their box on
@@ -496,7 +534,28 @@ public final class ModerationTab {
             composer.tick(mode[0] == MODE_LETTERS);
             if (mode[0] == MODE_KITS) kits.tick();
             staffPanels.tick(mode[0] == MODE_COMMANDS, mode[0] == MODE_POLLS, mode[0] == MODE_TICKETS);
-            if (mode[0] == MODE_BATTLEPASS) battlePass.tick();
+            // The battle pass: its page buttons, undo / redo, and the panel.
+            boolean bpMode = mode[0] == MODE_BATTLEPASS;
+            if (battlePassSwitch.isDisplayed() != bpMode) battlePassSwitch.setDisplay(bpMode);
+            if (bpMode) {
+                if (bpPageClick[0] >= 0) {
+                    battlePass.showPage(bpPageClick[0]);
+                    bpPageClick[0] = -1;
+                }
+                if (bpUndo[0]) battlePass.undo();
+                if (bpRedo[0]) battlePass.redo();
+                battlePass.tick();
+                bpPointsPage.setText(Component.translatable("gui.roll_mod.battlepass.admin.page.points")
+                        .withStyle(battlePass.page() == BattlePassAdminPanel.PAGE_POINTS ? ChatFormatting.YELLOW : ChatFormatting.WHITE));
+                bpRewardsPage.setText(Component.translatable("gui.roll_mod.battlepass.admin.page.rewards")
+                        .withStyle(battlePass.page() == BattlePassAdminPanel.PAGE_REWARDS ? ChatFormatting.YELLOW : ChatFormatting.WHITE));
+                bpUndoButton.setText(Component.literal("↶").withStyle(battlePass.canUndo() ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+                bpRedoButton.setText(Component.literal("↷").withStyle(battlePass.canRedo() ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+            }
+            bpUndo[0] = false;
+            bpRedo[0] = false;
+            // The item / skin column beside the panel, while a reward editor uses it.
+            if (pickerColumn.isDisplayed() != sidePicker.isShown()) pickerColumn.setDisplay(sidePicker.isShown());
             // The tasks mode: its page switch, and whichever page is shown.
             boolean tasksMode = mode[0] == MODE_DAILIES;
             if (dailiesSwitch.isDisplayed() != tasksMode) dailiesSwitch.setDisplay(tasksMode);
@@ -512,8 +571,21 @@ public final class ModerationTab {
                 tasksPage.setText(net.minecraft.network.chat.Component.translatable("gui.roll_mod.hub.moderation.tasks_page.tasks")
                         .withStyle(page == 1 ? net.minecraft.ChatFormatting.YELLOW : net.minecraft.ChatFormatting.WHITE));
             }
+            // Undo / redo act on the page shown.
+            if (page == 0 && dUndo[0]) dailies.undo();
+            if (page == 0 && dRedo[0]) dailies.redo();
+            if (page == 1 && dUndo[0]) tasks.undo();
+            if (page == 1 && dRedo[0]) tasks.redo();
+            dUndo[0] = false;
+            dRedo[0] = false;
             if (page == 0) dailies.tick();
             if (page == 1) tasks.tick();
+            if (page == 0 || page == 1) {
+                boolean u = page == 0 ? dailies.canUndo() : tasks.canUndo();
+                boolean r = page == 0 ? dailies.canRedo() : tasks.canRedo();
+                dailiesUndo.setText(Component.literal("↶").withStyle(u ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+                dailiesRedo.setText(Component.literal("↷").withStyle(r ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+            }
             if (mode[0] == MODE_DEATHS) deaths.tick();
 
             // Left list: whatever the mode is about.
@@ -564,7 +636,7 @@ public final class ModerationTab {
                         DeathLogPanel.rebuildVictims(players, filter[0], deaths.victim);
                     }
                 }
-                default -> {
+                case MODE_LETTERS -> {
                     // Minutes, not seconds: rows show times of day, and the only thing the clock
                     // changes on its own is a letter crossing into "expired".
                     sig.append(ClientLetterCache.VERSION).append('|').append(composer.editingId())
@@ -573,6 +645,9 @@ public final class ModerationTab {
                         listSig[0] = sig.toString();
                         rebuildLetters(players, ClientLetterCache.LETTERS, filter[0], now, composer);
                     }
+                }
+                default -> {
+                    // No list in this mode: the left column is hidden.
                 }
             }
 

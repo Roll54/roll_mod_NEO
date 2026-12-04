@@ -1,0 +1,13 @@
+{
+  "id": "tei:variants",
+  "name": "tei.group.variants",
+  "per_item": true,
+  "entries": [
+    "roll_mod:lv_ore_scanner",
+    "roll_mod:mv_ore_scanner",
+    "roll_mod:hv_ore_scanner",
+    "roll_mod:ev_ore_scanner",
+    "roll_mod:lv_storm_scanner",
+    "roll_mod:hv_storm_scanner"
+  ]
+}

@@ -1,4 +1,4 @@
-// 1.21.1	2026-11-28T20:24:45.204360469	Item Models: roll_mod
+// 1.21.1	2026-12-04T14:47:31.78142708	Item Models: roll_mod
 e4d54a03c2036668fc6d270ded79da4653dd9368 assets/roll_mod/models/crop/black_bell_pepper_stage0.json
 e78f602c620ba4d51c97645f919c263e0552cc7d assets/roll_mod/models/crop/black_bell_pepper_stage1.json
 23ba5e6ad602a042edd531e678c168dcd9e9a862 assets/roll_mod/models/crop/black_bell_pepper_stage2.json
@@ -314,7 +314,7 @@ d86df4ee3545e6b410d6aa46406b8441567b3e92 assets/roll_mod/models/item/fortune_mod
 d8e01e1c0d22c4131b5c4d7b2592cf6c571eeb33 assets/roll_mod/models/item/granite_dust.json
 77cf829f7b431f5eb1408ca3f8b4d11504f0712e assets/roll_mod/models/item/green_bell_pepper_seeds.json
 6979df0e5bfb8f0449d702db87a81b3e8f94b087 assets/roll_mod/models/item/green_lens.json
-e96c27a6bec40a83b4cffbeb16e7131d395ae8d6 assets/roll_mod/models/item/heartupgrade_sculk_regeneration.json
+1425ff81594215b72f2767c8ab6fb5ac28bd8298 assets/roll_mod/models/item/heartupgrade_sculk_regeneration.json
 a161530180d8bcc170c7c52df9b410a5c9a67954 assets/roll_mod/models/item/herbicide.json
 e542c76f122cebd0295d2b084f2dc8edd02ce64e assets/roll_mod/models/item/herbicide_tier_1.json
 6d6cc3268a8e7924e341b0c81b2904de1f870316 assets/roll_mod/models/item/herbicide_tier_2.json

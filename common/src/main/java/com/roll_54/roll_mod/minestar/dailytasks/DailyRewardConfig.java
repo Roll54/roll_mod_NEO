@@ -191,6 +191,53 @@ public final class DailyRewardConfig {
     /** The daily bonus draw; {@code null} in an older file, which gets the code-defined bonuses written out. */
     public List<BonusEntry> bonus;
 
+    /**
+     * Starcoins paid for each claimed daily task on the base board, before the first quest stage; {@code null} (an
+     * older file) is {@link TaskRewardPool#STARCOIN_AMOUNT}.
+     */
+    public Long starcoins;
+    /**
+     * Per quest stage past the first (bronze … IV, {@link TaskRewardPool#STAGES} of them), the starcoins a task pays
+     * from that stage on; blank keeps the stage before's.
+     */
+    public List<String> starcoinStages = new ArrayList<>();
+
+    /** Per quest stage 0 … {@link TaskRewardPool#STAGES}, what a task pays in starcoins: the server's file, or its copy. */
+    private static volatile long[] starcoinsByStage = defaultStarcoins();
+
+    private static long[] defaultStarcoins() {
+        long[] out = new long[TaskRewardPool.STAGES + 1];
+        java.util.Arrays.fill(out, TaskRewardPool.STARCOIN_AMOUNT);
+        return out;
+    }
+
+    /** What a claimed daily task pays in starcoins at quest stage {@code stage} (0 the start, 1 … 7 bronze … IV). */
+    public static long starcoinsAt(int stage) {
+        long[] by = starcoinsByStage;
+        return by[Math.max(0, Math.min(by.length - 1, stage))];
+    }
+
+    /** The table as {@link #starcoinsAt} reads it: each stage's own value, or the one before's when blank. */
+    private static long[] starcoinTable(long base, List<String> stages) {
+        long[] out = new long[TaskRewardPool.STAGES + 1];
+        out[0] = Math.max(0, base);
+        for (int st = 1; st <= TaskRewardPool.STAGES; st++) {
+            long own = starcoinValue(stages != null && st - 1 < stages.size() ? stages.get(st - 1) : "");
+            out[st] = own >= 0 ? own : out[st - 1];
+        }
+        return out;
+    }
+
+    /** A stage's typed amount, or {@code -1} for blank (or anything that is not a number). */
+    public static long starcoinValue(@javax.annotation.Nullable String text) {
+        if (text == null || text.isBlank()) return -1;
+        try {
+            return Math.max(0, Long.parseLong(text.strip()));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
     /** What the code-defined bonuses paid, as the first configured list. */
     private static List<BonusEntry> defaultBonus() {
         List<BonusEntry> out = new ArrayList<>();
@@ -231,6 +278,8 @@ public final class DailyRewardConfig {
         }
         for (Entry e : config.pool) if (e.stages == null) e.stages = new ArrayList<>();
         if (config.bonus == null) config.bonus = defaultBonus();
+        if (config.starcoins == null) config.starcoins = TaskRewardPool.STARCOIN_AMOUNT;
+        if (config.starcoinStages == null) config.starcoinStages = new ArrayList<>();
         // An older file's whole-payout stages become each line's own (BonusEntry.migrate).
         for (BonusEntry b : config.bonus) b.migrate();
         // An older file's one ingot list becomes the iron entry's own stages.
@@ -254,6 +303,7 @@ public final class DailyRewardConfig {
         for (Entry e : pool) rows.add(e.row());
         TaskRewardPool.apply(rows);
         applyBonus(bonus == null ? List.of() : bonus);
+        starcoinsByStage = starcoinTable(starcoins == null ? TaskRewardPool.STARCOIN_AMOUNT : starcoins, starcoinStages);
     }
 
     /**
@@ -356,6 +406,10 @@ public final class DailyRewardConfig {
         ListTag bonusRows = new ListTag();
         if (bonus != null) for (BonusEntry b : bonus) bonusRows.add(StringTag.valueOf(b.row()));
         tag.put("bonus", bonusRows);
+        tag.putLong("starcoins", starcoins == null ? TaskRewardPool.STARCOIN_AMOUNT : starcoins);
+        ListTag coinStages = new ListTag();
+        if (starcoinStages != null) for (String st : starcoinStages) coinStages.add(StringTag.valueOf(st == null ? "" : st));
+        tag.put("starcoinStages", coinStages);
         return tag;
     }
 
@@ -363,6 +417,24 @@ public final class DailyRewardConfig {
     public static void applyTag(CompoundTag tag) {
         TaskRewardPool.apply(rows(tag));
         applyBonus(bonusRows(tag));
+        starcoinsByStage = starcoinTable(starcoins(tag), starcoinStages(tag));
+    }
+
+    /** The base starcoins per task of a synced tag (an older server's: the default). */
+    public static long starcoins(CompoundTag tag) {
+        return tag.contains("starcoins") ? Math.max(0, tag.getLong("starcoins")) : TaskRewardPool.STARCOIN_AMOUNT;
+    }
+
+    /** The per-stage starcoins of a synced tag, {@link TaskRewardPool#STAGES} long, blank where a stage keeps the one before's. */
+    public static List<String> starcoinStages(CompoundTag tag) {
+        List<String> out = new ArrayList<>();
+        ListTag list = tag.getList("starcoinStages", Tag.TAG_STRING);
+        for (int i = 0; i < list.size() && i < TaskRewardPool.STAGES; i++) {
+            long v = starcoinValue(list.getString(i));
+            out.add(v < 0 ? "" : String.valueOf(v));
+        }
+        while (out.size() < TaskRewardPool.STAGES) out.add("");
+        return out;
     }
 
     public static List<String[]> rows(CompoundTag tag) {
@@ -417,6 +489,13 @@ public final class DailyRewardConfig {
                 bonus.add(b);
             }
             config.bonus = bonus;
+        }
+        // The starcoins per task and per stage, when the editor sent them (an older client does not).
+        if (args.contains("starcoins")) {
+            config.starcoins = starcoins(args);
+            List<String> stages = starcoinStages(args);
+            while (!stages.isEmpty() && stages.get(stages.size() - 1).isBlank()) stages.remove(stages.size() - 1);
+            config.starcoinStages = stages;
         }
         config.save();
         config.applyToPool();

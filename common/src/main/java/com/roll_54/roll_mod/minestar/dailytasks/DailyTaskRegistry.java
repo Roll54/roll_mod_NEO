@@ -99,15 +99,23 @@ public final class DailyTaskRegistry {
      */
     public static synchronized void applySettings(Map<String, Integer> amounts, Map<String, Double> multipliers,
                                                   List<? extends DailyTask> made) {
+        applySettings(amounts, multipliers, Map.of(), made);
+    }
+
+    /** As above, and {@code looks} gives a code task another title, description or icon. */
+    public static synchronized void applySettings(Map<String, Integer> amounts, Map<String, Double> multipliers,
+                                                  Map<String, TaskSettings.Look> looks, List<? extends DailyTask> made) {
         if (scanned.isEmpty()) return;
         List<DailyTask> out = new ArrayList<>(scanned.size() + made.size());
         for (DailyTask task : scanned) {
             Integer amount = amounts.get(task.id());
             Double mult = multipliers.get(task.id());
+            TaskSettings.Look look = looks.get(task.id());
             boolean newAmount = amount != null && amount > 0 && amount != task.baseAmount();
             boolean newMult = mult != null && mult >= 0;
-            out.add(newAmount || newMult ? new Amount(task, newAmount ? amount : task.baseAmount(),
-                    newMult ? mult : Double.NaN) : task);
+            boolean newLook = look != null && !look.isEmpty();
+            out.add(newAmount || newMult || newLook ? new Amount(task, newAmount ? amount : task.baseAmount(),
+                    newMult ? mult : Double.NaN, newLook ? look : null) : task);
         }
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (DailyTask task : scanned) seen.add(task.id());
@@ -151,8 +159,11 @@ public final class DailyTaskRegistry {
         return scanned;
     }
 
-    /** A code task asking for another amount or team multiplier (NaN: its own); everything else is the task's own. */
-    private record Amount(DailyTask task, int amount, double mult) implements DailyTask {
+    /**
+     * A code task asking for another amount or team multiplier (NaN: its own), or shown with another title, description
+     * or icon ({@code look}, null: its own); everything else is the task's own.
+     */
+    private record Amount(DailyTask task, int amount, double mult, @Nullable TaskSettings.Look look) implements DailyTask {
         @Override public String id() { return task.id(); }
         @Override public com.roll_54.roll_mod.minestar.dailytasks.api.DailyTaskHook hook() { return task.hook(); }
         @Override public int baseAmount() { return amount; }
@@ -160,15 +171,34 @@ public final class DailyTaskRegistry {
         @Override public double teamMultiplier() { return Double.isNaN(mult) ? task.teamMultiplier() : mult; }
         @Override public boolean matches(Object subject) { return task.matches(subject); }
         @Override public boolean allowedFor(net.minecraft.server.level.ServerPlayer player) { return task.allowedFor(player); }
-        @Override public net.minecraft.network.chat.Component name() { return task.name(); }
-        @Override public net.minecraft.network.chat.Component tooltip(int required) { return task.tooltip(required); }
+        @Override public net.minecraft.network.chat.Component name() {
+            return look != null && !look.title.isBlank() ? net.minecraft.network.chat.Component.literal(look.title) : task.name();
+        }
+        @Override public net.minecraft.network.chat.Component tooltip(int required) {
+            // As a made task's description: %s the amount.
+            return look != null && !look.desc.isBlank()
+                    ? net.minecraft.network.chat.Component.translatableWithFallback("", look.desc, required)
+                    : task.tooltip(required);
+        }
         @Override public String titleKey() { return task.titleKey(); }
         @Override public String descKey() { return task.descKey(); }
-        @Override public com.roll_54.roll_mod.minestar.dailytasks.api.DailyTaskIcon icon() { return task.icon(); }
+        @Override public com.roll_54.roll_mod.minestar.dailytasks.api.DailyTaskIcon icon() {
+            if (look == null || look.icon.isBlank()) return task.icon();
+            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(look.icon);
+            if (rl == null) return task.icon();
+            if (look.icon.endsWith(".png")) {
+                return com.roll_54.roll_mod.minestar.dailytasks.api.DailyTaskIcon.of(rl, task.toastIcon().getItem());
+            }
+            net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
+            return item == null || item == net.minecraft.world.item.Items.AIR ? task.icon()
+                    : com.roll_54.roll_mod.minestar.dailytasks.api.DailyTaskIcon.of(item);
+        }
         @Override public int weight() { return task.weight(); }
         @Override public String requiredMod() { return task.requiredMod(); }
         @Override public boolean battlePassOnly() { return task.battlePassOnly(); }
-        @Override public net.minecraft.world.item.ItemStack toastIcon() { return task.toastIcon(); }
+        @Override public net.minecraft.world.item.ItemStack toastIcon() {
+            return look == null || look.icon.isBlank() ? task.toastIcon() : icon().toastStack();
+        }
     }
 
     /** Every registered task, in a stable order shared by client and server. */

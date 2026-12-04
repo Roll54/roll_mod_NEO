@@ -38,6 +38,10 @@ public final class ItemSkinRegistry {
 
     /** The nanoaxe, the first {@link SkinCategory#AXE} skin. Converted from nanowaraxe.bbmodel. */
     public static final ResourceLocation NANOAXE = RollMod.id("nanoaxe");
+    /** "Гілка": one Blockbench model (models/skin/gilka.json, textures/item/skin/gilka.png) for a sword, an axe and a pickaxe. */
+    public static final ResourceLocation GILKA_SWORD = RollMod.id("gilka_sword");
+    public static final ResourceLocation GILKA_AXE = RollMod.id("gilka_axe");
+    public static final ResourceLocation GILKA_PICKAXE = RollMod.id("gilka_pickaxe");
 
     /** Helmet skins, drawn by GeckoLib. (The hazmat hood skin was removed.) */
     public static final ResourceLocation CLOWN_HAT = RollMod.id("clown_hat");
@@ -76,6 +80,15 @@ public final class ItemSkinRegistry {
                 Optional.empty(),
                 Set.of()
         ));
+
+        // models/skin/gilka.json — from gilkashade.json (Blockbench), one model with its own display block, worn by
+        // swords, axes and pickaxes alike.
+        register(new ItemSkinDefinition(GILKA_SWORD, SkinCategory.SWORD, SkinKind.ITEM_MODEL,
+                RollMod.id("skin/gilka"), Optional.empty(), Set.of()));
+        register(new ItemSkinDefinition(GILKA_AXE, SkinCategory.AXE, SkinKind.ITEM_MODEL,
+                RollMod.id("skin/gilka"), Optional.empty(), Set.of()));
+        register(new ItemSkinDefinition(GILKA_PICKAXE, SkinCategory.PICKAXE, SkinKind.ITEM_MODEL,
+                RollMod.id("skin/gilka"), Optional.empty(), Set.of()));
 
         // Helmet skins take a geo model and a texture, both as full resource paths, because that is
         // what GeoModel hands back verbatim. Nothing here is a new asset — they are the armour

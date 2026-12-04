@@ -977,7 +977,7 @@ public class ItemRegistry {
             "raw_quantum_boots", new Item.Properties().stacksTo(1), new TooltipOptions(1, null, null, false)
     );
 
-    // Ін’єкції
+    // Ін'єкції
     public static final DeferredHolder<Item, Item> SYRINGE = ITEMS.register("syringe", () -> new Item(new Item.Properties()));
     public static final DeferredHolder<Item, Item> INJECTION_REGEN =
             ITEMS.register("injection_regen", () ->

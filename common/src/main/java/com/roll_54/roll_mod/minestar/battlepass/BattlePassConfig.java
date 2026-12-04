@@ -31,6 +31,13 @@ public final class BattlePassConfig {
     /** The (06:00-shifted) day the season began; the twice-weekly task batches count from it. */
     public long seasonStartDay = Long.MIN_VALUE;
     public int pointsPerLevel = 100;
+    /**
+     * What a level costs in the free track's first epochs (blocks of {@link #FREE_PER_BLOCK} levels), one entry per
+     * epoch: every level of epoch 1 costs 25, of epoch 2 50, of epoch 3 75 by default; every epoch past the list costs
+     * {@link #pointsPerLevel} a level. Empty for a flat {@code pointsPerLevel}. The Prime track is not affected.
+     * (The key keeps its old name; it once listed the first single levels.)
+     */
+    public List<Integer> firstLevelCosts = new ArrayList<>(List.of(25, 50, 75));
     public int pointsPerPrimeLevel = 200;
     // Sized so a month of active play finishes the pass (12 800 points either track). Over 30 days a free player
     // gets 4 dailies x 50 x 30 = 6 000, and ~8.6 Monday/Thursday batches x (3 x 100 + 400) = ~6 000, so ~12 000 from
@@ -134,6 +141,9 @@ public final class BattlePassConfig {
             config.weeklyHardCount = 1;
             config.weeklyPrimeCount = 1;
         }
+        if (config.firstLevelCosts == null) config.firstLevelCosts = new ArrayList<>(defaults.firstLevelCosts);
+        config.firstLevelCosts.removeIf(java.util.Objects::isNull);
+        config.firstLevelCosts.replaceAll(c -> Math.max(1, c));
         if (config.gates == null) config.gates = new ArrayList<>();
         while (config.gates.size() < BLOCKS) config.gates.add("");
         if (config.free == null || config.free.size() < FREE_LEVELS) config.free = new ArrayList<>(BattlePassRewards.defaultFree());
@@ -281,6 +291,93 @@ public final class BattlePassConfig {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    /* -------------------------------------------- free track level costs ------------------------------------------ */
+
+    /** {@link #firstLevelCosts} as an array, as it is sent to the client. */
+    public int[] firstCosts() {
+        return firstLevelCosts.stream().mapToInt(c -> Math.max(1, c)).toArray();
+    }
+
+    /** What free level {@code level} (1-based) costs on its own. */
+    public int freeCost(int level) {
+        return freeCost(level, firstCosts(), pointsPerLevel);
+    }
+
+    /** The points needed in total to reach free level {@code level} (0 for level 0). */
+    public long freeThreshold(int level) {
+        return freeThreshold(level, firstCosts(), pointsPerLevel);
+    }
+
+    /** The free level {@code points} reach. */
+    public int freeLevel(long points) {
+        return freeLevel(points, firstCosts(), pointsPerLevel);
+    }
+
+    /** What free level {@code level} costs: its epoch's entry in {@code first}, or {@code ppl} past the list. */
+    public static int freeCost(int level, int[] first, int ppl) {
+        if (level < 1) return Math.max(1, ppl);
+        int epoch = (level - 1) / FREE_PER_BLOCK;
+        return epoch < first.length ? Math.max(1, first[epoch]) : Math.max(1, ppl);
+    }
+
+    /** The points needed in total to reach free level {@code level}, given the same. */
+    public static long freeThreshold(int level, int[] first, int ppl) {
+        long total = 0;
+        for (int l = 1; l <= Math.min(level, FREE_LEVELS); l++) total += freeCost(l, first, ppl);
+        if (level > FREE_LEVELS) total += (long) (level - FREE_LEVELS) * Math.max(1, ppl);
+        return total;
+    }
+
+    /** The free level (0 up to {@link #FREE_LEVELS}) {@code points} reach, given the same. */
+    public static int freeLevel(long points, int[] first, int ppl) {
+        long total = 0;
+        for (int level = 1; level <= FREE_LEVELS; level++) {
+            total += freeCost(level, first, ppl);
+            if (points < total) return level - 1;
+        }
+        return FREE_LEVELS;
+    }
+
+    /* ------------------------------------------- Prime track level costs ------------------------------------------- */
+
+    /**
+     * What Prime level {@code level} costs. The first epochs follow {@link #firstLevelCosts} too, so the two tracks keep
+     * step: an epoch has half as many Prime levels as free ones, so each costs twice the free level's price there
+     * (50, 100, 150 by default); past the list, {@code pplPrime}.
+     */
+    public static int primeCost(int level, int[] first, int pplPrime) {
+        if (level < 1) return Math.max(1, pplPrime);
+        int epoch = (level - 1) / PRIME_PER_BLOCK;
+        int perFree = FREE_PER_BLOCK / PRIME_PER_BLOCK;
+        return epoch < first.length ? Math.max(1, first[epoch]) * perFree : Math.max(1, pplPrime);
+    }
+
+    /** The points needed in total to reach Prime level {@code level}. */
+    public static long primeThreshold(int level, int[] first, int pplPrime) {
+        long total = 0;
+        for (int l = 1; l <= Math.min(level, PRIME_LEVELS); l++) total += primeCost(l, first, pplPrime);
+        if (level > PRIME_LEVELS) total += (long) (level - PRIME_LEVELS) * Math.max(1, pplPrime);
+        return total;
+    }
+
+    /** The Prime level (0 up to {@link #PRIME_LEVELS}) {@code points} reach. */
+    public static int primeLevel(long points, int[] first, int pplPrime) {
+        long total = 0;
+        for (int level = 1; level <= PRIME_LEVELS; level++) {
+            total += primeCost(level, first, pplPrime);
+            if (points < total) return level - 1;
+        }
+        return PRIME_LEVELS;
+    }
+
+    public long primeThreshold(int level) {
+        return primeThreshold(level, firstCosts(), pointsPerPrimeLevel);
+    }
+
+    public int primeLevel(long points) {
+        return primeLevel(points, firstCosts(), pointsPerPrimeLevel);
     }
 
     static JsonArray strings(List<String> values) {

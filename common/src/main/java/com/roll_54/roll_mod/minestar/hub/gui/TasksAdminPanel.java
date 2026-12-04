@@ -100,35 +100,161 @@ final class TasksAdminPanel {
     private final Map<String, String> amounts = new HashMap<>();
     private final Map<String, String> multipliers = new HashMap<>();
     private final List<Made> made = new ArrayList<>();
+    /** Battle-pass-only tasks let onto the daily board. */
+    private final Set<String> passDaily = new LinkedHashSet<>();
+    /** Code tasks deleted here: hidden, as a code task cannot be removed. */
+    private final Set<String> hidden = new LinkedHashSet<>();
+    /** Per code task, another title, description or icon. */
+    private final Map<String, TaskSettings.Look> looks = new HashMap<>();
+
+    /** Light grey for muted text on the hub's grey panels (CLAUDE.md), not GRAY / DARK_GRAY. */
+    private static final int MUTED = 0xD8D8D8;
+
+    /** Which section the pane shows: 0 the general settings, 1 every task. */
+    private int section;
+    /** The code task whose card is open ({@code null}: none). */
+    @javax.annotation.Nullable private String codeCard;
+    /** Whether the list shows the deleted (hidden) code tasks too. */
+    private boolean showHidden;
+    private final Button generalTab;
+    private final Button listTab;
+
+    /** Where each view was scrolled to (in pixels), so coming back from a card or a picker lands where it left. */
+    private final Map<String, Float> scrollByView = new HashMap<>();
+    /** The view shown now: its key and depth (0 a section, 1 a card, 2 a picker). */
+    private String shownView = "";
+    private int shownDepth = -1;
+    /** A scroll to put back once the rebuilt view has its height ({@code -1}: none), and for how many ticks more. */
+    private float pendingScroll = -1;
+    private int pendingTicks;
+
+    /** Every change is sent on its own once typing rests; undo and redo step through what was sent. */
+    private final AutoSaveHistory history = new AutoSaveHistory(this::args, tag -> {
+        load(tag);
+        rebuild = true;
+    }, tag -> PacketDistributor.sendToServer(new BattlePassPackets.Act("tasks/set", tag)));
+
+    boolean canUndo() {
+        return history.canUndo();
+    }
+
+    boolean canRedo() {
+        return history.canRedo();
+    }
+
+    void undo() {
+        history.undo();
+    }
+
+    void redo() {
+        history.redo();
+    }
 
     TasksAdminPanel(UIElement pane, boolean client) {
         this.client = client;
+        // The two sections, as the page buttons above: the chosen one's caption yellow.
+        UIElement tabs = new UIElement();
+        tabs.layout(l -> l.flexDirection(dev.vfyjxf.taffy.style.FlexDirection.ROW).widthPercent(100).height(StaffUi.ROW_H)
+                .flexShrink(0).gapColumn(4).marginTop(2).marginBottom(3));
+        // The bevelled buttons draw a pixel past their box (AE2, Ore themes).
+        tabs.setOverflowVisible(true);
+        generalTab = StaffUi.button("gui.roll_mod.tasks.admin.general", 0, () -> openSection(0));
+        listTab = StaffUi.button("gui.roll_mod.tasks.admin.list", 0, () -> openSection(1));
+        generalTab.layout(l -> l.flexBasis(0).flexGrow(1));
+        listTab.layout(l -> l.flexBasis(0).flexGrow(1));
+        tabs.addChildren(generalTab, listTab);
+        updateTabs();
         search.setText("", false);
         search.layout(l -> l.widthPercent(100).height(StaffUi.ROW_H).flexShrink(0));
-        search.textFieldStyle(t -> t.placeholder(Component.translatable("gui.roll_mod.tasks.admin.search")));
+        search.textFieldStyle(t -> t.placeholder(Component.translatable("gui.roll_mod.tasks.admin.search")
+                .withStyle(st -> st.withColor(MUTED))));
         search.setTextResponder(t -> rebuild = true);
-        pane.addChildren(search, body);
+        pane.addChildren(tabs, search, body);
+    }
+
+    private void openSection(int which) {
+        section = which;
+        card = -1;
+        codeCard = null;
+        picking = 0;
+        updateTabs();
+        rebuild = true;
+    }
+
+    private void updateTabs() {
+        generalTab.setText(Component.translatable("gui.roll_mod.tasks.admin.general")
+                .withStyle(section == 0 ? ChatFormatting.YELLOW : ChatFormatting.WHITE));
+        listTab.setText(Component.translatable("gui.roll_mod.tasks.admin.list")
+                .withStyle(section == 1 ? ChatFormatting.YELLOW : ChatFormatting.WHITE));
+    }
+
+    private boolean inCard() {
+        return card >= 0 || codeCard != null;
     }
 
     void enter() {
         if (!client) return;
         dirty = false;
         card = -1;
+        codeCard = null;
         picking = 0;
         PacketDistributor.sendToServer(new BattlePassPackets.Act("tasks/get", new CompoundTag()));
     }
 
     void tick() {
         if (!client) return;
-        if (ClientBattlePassCache.TASKS_VERSION != shownVersion) {
+        history.tick();
+        if (ClientBattlePassCache.TASKS_VERSION != shownVersion && !history.pending()) {
             shownVersion = ClientBattlePassCache.TASKS_VERSION;
-            if (!dirty) load(ClientBattlePassCache.TASKS);
-            rebuild = true;
+            // The server's copy; rebuilt only when it differs from what is shown, so a field being typed in keeps focus.
+            CompoundTag before = args();
+            load(ClientBattlePassCache.TASKS);
+            history.synced();
+            if (!args().equals(before)) rebuild = true;
         }
-        if (search.isDisplayed() != (card < 0)) search.setDisplay(card < 0);
+        boolean searching = !inCard() && section == 1;
+        if (search.isDisplayed() != searching) search.setDisplay(searching);
+        if (pendingScroll >= 0) applyScroll();
         if (!rebuild) return;
         rebuild = false;
         build();
+    }
+
+    /* ------------------------------------------------------ scroll ------------------------------------------------------ */
+
+    /** How far the body is scrolled, in pixels. */
+    private float scrollPixels() {
+        float range = Math.max(0, body.getContainerHeight() - body.viewPort.getContentHeight());
+        Float v = body.verticalScroller.getValue();
+        return v == null ? 0 : v * range;
+    }
+
+    /**
+     * Sets where {@code key} starts (the view left behind was remembered before its children went): where it was when
+     * coming back to it (from a card or a picker, from the other section, or rebuilding it in place), the top when
+     * going deeper.
+     */
+    private void switchView(String key, int depth) {
+        Float saved = scrollByView.get(key);
+        boolean back = depth < shownDepth || key.equals(shownView) || (depth == 0 && shownDepth == 0);
+        // A view opened from above starts at its top: what a deeper one was scrolled to is forgotten.
+        if (depth > shownDepth) scrollByView.keySet().removeIf(k -> !k.equals(shownView) && depthOf(k) >= depth);
+        shownView = key;
+        shownDepth = depth;
+        pendingScroll = back && saved != null ? saved : 0;
+        // The layout of the new children lands over the next ticks: put the scroll back until it has settled.
+        pendingTicks = 4;
+        applyScroll();
+    }
+
+    private static int depthOf(String key) {
+        return key.startsWith("pick") ? 2 : key.startsWith("card:") || key.startsWith("code:") ? 1 : 0;
+    }
+
+    private void applyScroll() {
+        float range = Math.max(0, body.getContainerHeight() - body.viewPort.getContentHeight());
+        body.verticalScroller.setValue(range <= 0 ? 0f : Math.min(1f, pendingScroll / range));
+        if (--pendingTicks <= 0) pendingScroll = -1;
     }
 
     private void load(CompoundTag tag) {
@@ -152,6 +278,17 @@ final class TasksAdminPanel {
         made.clear();
         for (TaskSettings.Made m : TaskSettings.made(tag)) made.add(new Made(m));
         if (card >= made.size()) card = -1;
+        reset(passDaily, TaskSettings.strings(tag, "passDaily"));
+        reset(hidden, TaskSettings.strings(tag, "hidden"));
+        looks.clear();
+        looks.putAll(TaskSettings.looks(tag));
+        if (codeCard != null && scannedTask(codeCard) == null) codeCard = null;
+    }
+
+    @javax.annotation.Nullable
+    private static DailyTask scannedTask(String id) {
+        for (DailyTask task : DailyTaskRegistry.scanned()) if (task.id().equals(id)) return task;
+        return null;
     }
 
     private static void reset(Set<String> set, List<String> values) {
@@ -160,19 +297,21 @@ final class TasksAdminPanel {
     }
 
     private void build() {
+        String key = inCard() && picking != 0 ? "pick" : card >= 0 ? "card:" + made.get(card).m.id
+                : codeCard != null ? "code:" + codeCard : section == 0 ? "general" : "list";
+        // Remember the view being left before its children go.
+        if (shownDepth >= 0) scrollByView.put(shownView, scrollPixels());
         body.clearAllScrollViewChildren();
-        if (card >= 0 && picking != 0) {
-            picker();
-            return;
-        }
-        if (card >= 0) {
-            card();
-            return;
-        }
-        body.addScrollViewChild(StaffUi.header("gui.roll_mod.tasks.admin.title"));
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.tasks.admin.hint"));
+        if (inCard() && picking != 0) picker();
+        else if (card >= 0) card();
+        else if (codeCard != null) codeCard();
+        else if (section == 0) general();
+        else list();
+        switchView(key, depthOf(key));
+    }
 
-        body.addScrollViewChild(StaffUi.header("gui.roll_mod.tasks.admin.general"));
+    /** "Загальне": how many tasks a player is dealt, per batch and per season, and what the cups are worth. */
+    private void general() {
         body.addScrollViewChild(numberRow("gui.roll_mod.tasks.admin.daily_count", dailyCount, v -> dailyCount = v));
         body.addScrollViewChild(numberRow("gui.roll_mod.tasks.admin.weekly_easy", weeklyEasy, v -> weeklyEasy = v));
         body.addScrollViewChild(numberRow("gui.roll_mod.tasks.admin.weekly_hard", weeklyHard, v -> weeklyHard = v));
@@ -184,22 +323,31 @@ final class TasksAdminPanel {
             body.addScrollViewChild(numberRow("gui.roll_mod.tasks.admin.cup." + key, cups.getOrDefault(key, "0"),
                     v -> cups.put(key, v)));
         }
+        body.addScrollViewChild(saveRow());
+    }
 
-        body.addScrollViewChild(StaffUi.header("gui.roll_mod.tasks.admin.list"));
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.tasks.admin.list_hint"));
+    /** "Усі завдання": every task, where it may appear and what it asks for; its name opens its card. */
+    private void list() {
         String query = search.getText().strip().toLowerCase(Locale.ROOT);
         for (DailyTask task : DailyTaskRegistry.scanned()) {
-            String name = task.name().getString();
-            if (!query.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(query) && !task.id().contains(query)) continue;
-            body.addScrollViewChild(taskRow(task.id(), task.name(), task.battlePassOnly(), task.baseAmount(), -1));
+            boolean gone = hidden.contains(task.id());
+            if (gone && !showHidden) continue;
+            Component name = codeName(task);
+            String text = name.getString();
+            if (!query.isEmpty() && !text.toLowerCase(Locale.ROOT).contains(query) && !task.id().contains(query)) continue;
+            if (gone) name = Component.translatable("gui.roll_mod.tasks.admin.hidden_name", name).withStyle(st -> st.withColor(MUTED));
+            body.addScrollViewChild(taskRow(task.id(), name, task.battlePassOnly(), task.baseAmount(), -1, codeIcon(task)));
         }
         for (int i = 0; i < made.size(); i++) {
             TaskSettings.Made m = made.get(i).m;
             Component name = m.title.isBlank() ? Component.translatable("dailytask.roll_mod.custom.title")
                     : Component.literal(m.title);
             if (!query.isEmpty() && !name.getString().toLowerCase(Locale.ROOT).contains(query) && !m.id.contains(query)) continue;
-            body.addScrollViewChild(taskRow(m.id, name.copy().withStyle(ChatFormatting.AQUA), m.passOnly, -1, i));
+            body.addScrollViewChild(taskRow(m.id, name.copy().withStyle(ChatFormatting.AQUA), m.passOnly, -1, i, madeIcon(m)));
         }
+        UIElement more = StaffUi.row();
+        more.setOverflowVisible(true);
+        more.layout(l -> l.marginTop(3));
         Button add = StaffUi.button("gui.roll_mod.tasks.admin.add", 140, () -> {
             TaskSettings.Made m = new TaskSettings.Made();
             m.id = "custom_" + Long.toString(System.currentTimeMillis() % 1_000_000_000L, 36);
@@ -208,9 +356,49 @@ final class TasksAdminPanel {
             card = made.size() - 1;
             rebuild = true;
         });
-        add.layout(l -> l.marginTop(3));
-        body.addScrollViewChild(add);
+        more.addChild(add);
+        if (!hidden.isEmpty()) {
+            Button toggleHidden = StaffUi.button(showHidden
+                    ? Component.translatable("gui.roll_mod.tasks.admin.hidden_hide")
+                    : Component.translatable("gui.roll_mod.tasks.admin.hidden_show", hidden.size()), 160, () -> {
+                showHidden = !showHidden;
+                rebuild = true;
+            });
+            more.addChild(toggleHidden);
+        }
+        body.addScrollViewChild(more);
         body.addScrollViewChild(saveRow());
+    }
+
+    /** A code task's name as the editor holds it: its own, or the title set here. */
+    private Component codeName(DailyTask task) {
+        TaskSettings.Look look = looks.get(task.id());
+        return look != null && !look.title.isBlank() ? Component.literal(look.title) : task.name();
+    }
+
+    /** A code task's icon as the editor holds it: the one set here, or its own. */
+    private com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture codeIcon(DailyTask task) {
+        TaskSettings.Look look = looks.get(task.id());
+        com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture set = look == null ? null : iconTexture(look.icon);
+        return set != null ? set : task.icon().texture();
+    }
+
+    /** A made task's icon: the one set, or what it shows by itself (its first target's item, else paper). */
+    private static com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture madeIcon(TaskSettings.Made m) {
+        com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture set = iconTexture(m.icon);
+        return set != null ? set : m.task().icon().texture();
+    }
+
+    /** The icon a typed icon field names (an item, or a {@code .png}); null when blank or unknown. */
+    @javax.annotation.Nullable
+    private static com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture iconTexture(String icon) {
+        if (icon == null || icon.isBlank()) return null;
+        if (icon.strip().endsWith(".png")) {
+            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(icon.strip());
+            return rl == null ? null : com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture.of(rl);
+        }
+        ItemStack stack = iconStack(icon);
+        return stack.isEmpty() ? null : com.roll_54.roll_mod.minestar.dailytasks.api.DailyTaskIcon.of(stack).texture();
     }
 
     /** A label and a number field on one row. */
@@ -234,33 +422,24 @@ final class TasksAdminPanel {
      * One task: its name (a made one opens its card), where it may appear — Д daily, Т weekly, С seasonal — and the
      * amount it asks for (blank: its own, shown greyed in the field).
      */
-    private UIElement taskRow(String id, Component name, boolean passOnly, int ownAmount, int madeIndex) {
+    private UIElement taskRow(String id, Component name, boolean passOnly, int ownAmount, int madeIndex,
+                              com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture iconTexture) {
         UIElement row = StaffUi.row();
         row.setOverflowVisible(true);
-        Button nameButton = StaffUi.button(name, 0, () -> {
-            if (madeIndex >= 0) {
-                card = madeIndex;
-                rebuild = true;
-            }
-        });
+        Runnable open = () -> openCard(id, madeIndex);
+        Button nameButton = StaffUi.button(name, 0, open);
         nameButton.layout(l -> l.flexBasis(0).flexGrow(1));
         StaffUi.leftCaption(nameButton);
+        // The task's icon, whole, at its own 16px beside the name (inside the button its padding cut it).
+        UIElement icon = new UIElement();
+        icon.layout(l -> l.width(16).height(16).flexShrink(0));
+        icon.style(st -> st.background(iconTexture));
         nameButton.addEventListener(UIEvents.HOVER_TOOLTIPS, e -> e.hoverTooltips = new HoverTooltips(
                 List.of(Component.literal(id).withStyle(ChatFormatting.GRAY)), null, null, ItemStack.EMPTY));
-        row.addChild(nameButton);
+        row.addChildren(icon, nameButton);
 
-        // Daily: the battle pass's own challenges never land on the board.
-        if (passOnly) {
-            UIElement gap = new UIElement();
-            gap.layout(l -> l.width(18).height(StaffUi.ROW_H).flexShrink(0));
-            row.addChild(gap);
-        } else {
-            row.addChild(toggle("gui.roll_mod.tasks.admin.daily_short", "gui.roll_mod.tasks.admin.daily_tip",
-                    !disabledDaily.contains(id), on -> {
-                        if (on) disabledDaily.remove(id);
-                        else disabledDaily.add(id);
-                    }));
-        }
+        row.addChild(toggle("gui.roll_mod.tasks.admin.daily_short", "gui.roll_mod.tasks.admin.daily_tip",
+                daily(id, passOnly), on -> setDaily(id, passOnly, on)));
         Set<String> weekly = passOnly ? weeklyChallenges : weeklyDailies;
         row.addChild(toggle("gui.roll_mod.tasks.admin.weekly_short", "gui.roll_mod.tasks.admin.weekly_tip",
                 weekly.contains(id), on -> {
@@ -283,7 +462,7 @@ final class TasksAdminPanel {
             });
         } else {
             amount.setText(amounts.getOrDefault(id, ""));
-            amount.textFieldStyle(t -> t.placeholder(Component.literal(String.valueOf(ownAmount)).withStyle(ChatFormatting.DARK_GRAY)));
+            amount.textFieldStyle(t -> t.placeholder(Component.literal(String.valueOf(ownAmount)).withStyle(st -> st.withColor(MUTED))));
             amount.setTextResponder(t -> {
                 if (t.isBlank()) amounts.remove(id);
                 else amounts.put(id, t.strip());
@@ -300,7 +479,7 @@ final class TasksAdminPanel {
         if (madeIndex >= 0) {
             Made m = made.get(madeIndex);
             mult.setText(m.mult);
-            mult.textFieldStyle(t -> t.placeholder(Component.literal("0").withStyle(ChatFormatting.DARK_GRAY)));
+            mult.textFieldStyle(t -> t.placeholder(Component.literal("0").withStyle(st -> st.withColor(MUTED))));
             mult.setTextResponder(t -> {
                 m.mult = t.strip();
                 dirty = true;
@@ -308,7 +487,7 @@ final class TasksAdminPanel {
         } else {
             mult.setText(multipliers.getOrDefault(id, ""));
             String own = ownMult(id);
-            mult.textFieldStyle(t -> t.placeholder(Component.literal(own).withStyle(ChatFormatting.DARK_GRAY)));
+            mult.textFieldStyle(t -> t.placeholder(Component.literal(own).withStyle(st -> st.withColor(MUTED))));
             mult.setTextResponder(t -> {
                 if (t.isBlank()) multipliers.remove(id);
                 else multipliers.put(id, t.strip());
@@ -319,7 +498,34 @@ final class TasksAdminPanel {
         mult.addEventListener(UIEvents.HOVER_TOOLTIPS, e -> e.hoverTooltips = new HoverTooltips(
                 List.of(Component.translatable("gui.roll_mod.tasks.admin.mult_tip")), null, null, ItemStack.EMPTY));
         row.addChild(mult);
+        // The name opens the task's card (name, description, icon, amount, multiplier, delete); no separate "+".
         return row;
+    }
+
+    private void openCard(String id, int madeIndex) {
+        if (madeIndex >= 0) card = madeIndex;
+        else codeCard = id;
+        picking = 0;
+        rebuild = true;
+    }
+
+    /**
+     * Whether the task may be drawn as a daily: not switched off, and for a battle-pass-only one, let onto the board
+     * ({@code passDaily}; off until switched on, as such tasks always were).
+     */
+    private boolean daily(String id, boolean passOnly) {
+        return !disabledDaily.contains(id) && (!passOnly || passDaily.contains(id));
+    }
+
+    private void setDaily(String id, boolean passOnly, boolean on) {
+        if (on) {
+            disabledDaily.remove(id);
+            if (passOnly) passDaily.add(id);
+        } else if (passOnly) {
+            passDaily.remove(id);
+        } else {
+            disabledDaily.add(id);
+        }
     }
 
     /** A code task's own team multiplier as the list shows it: "1" for one that does not grow, "0" for the usual. */
@@ -347,7 +553,7 @@ final class TasksAdminPanel {
     }
 
     private static Component caption(String key, boolean on) {
-        return Component.translatable(key).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY);
+        return Component.translatable(key).withStyle(st -> st.withColor(on ? 0x55FF55 : MUTED));
     }
 
     /* ------------------------------------------------------ a made task ------------------------------------------------------ */
@@ -356,11 +562,13 @@ final class TasksAdminPanel {
         Made edit = made.get(card);
         TaskSettings.Made m = edit.m;
         body.addScrollViewChild(StaffUi.header("gui.roll_mod.tasks.admin.card"));
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.tasks.admin.card_hint"));
         body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.title", m.title, v -> m.title = v));
         body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.desc", m.desc, v -> m.desc = v));
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.tasks.admin.f.desc_hint"));
-        body.addScrollViewChild(iconRow(m));
+        body.addScrollViewChild(iconRow(m.icon, () -> {
+            m.icon = "";
+            dirty = true;
+            rebuild = true;
+        }));
 
         // What it counts: a drop-down of every hook.
         UIElement hookRow = StaffUi.row();
@@ -395,18 +603,15 @@ final class TasksAdminPanel {
                 }));
             }
             body.addScrollViewChild(targetRow);
-            body.addScrollViewChild(StaffUi.dim("gui.roll_mod.tasks.admin.f.target_hint"));
-            body.addScrollViewChild(switchRow("gui.roll_mod.tasks.admin.f.one_a_day", m.oneADay, v -> m.oneADay = v));
+                body.addScrollViewChild(switchRow("gui.roll_mod.tasks.admin.f.one_a_day", m.oneADay, v -> m.oneADay = v));
         }
         body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.amount", edit.amount, v -> edit.amount = v));
         body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.weight", edit.weight, v -> edit.weight = v));
         body.addScrollViewChild(switchRow("gui.roll_mod.tasks.admin.f.scales", m.scales, v -> m.scales = v));
         body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.mult", edit.mult, v -> edit.mult = v));
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.tasks.admin.f.mult_hint"));
         body.addScrollViewChild(switchRow("gui.roll_mod.tasks.admin.f.pass_only", m.passOnly, v -> m.passOnly = v));
 
         body.addScrollViewChild(StaffUi.header("gui.roll_mod.tasks.admin.cond"));
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.tasks.admin.cond_hint"));
         UIElement dimRow = textRow("gui.roll_mod.tasks.admin.cond.dimension", m.dimension, v -> m.dimension = v);
         dimRow.setOverflowVisible(true);
         dimRow.addChild(StaffUi.button("gui.roll_mod.tasks.admin.f.pick", 60, () -> {
@@ -444,8 +649,9 @@ final class TasksAdminPanel {
                     card = -1;
                     rebuild = true;
                 }),
-                StaffUi.button("gui.roll_mod.tasks.admin.delete", 70, () -> {
+                deleteButton(() -> {
                     disabledDaily.remove(m.id);
+                    passDaily.remove(m.id);
                     weeklyDailies.remove(m.id);
                     weeklyChallenges.remove(m.id);
                     seasonal.remove(m.id);
@@ -455,6 +661,113 @@ final class TasksAdminPanel {
                     rebuild = true;
                 }));
         body.addScrollViewChild(buttons);
+        body.addScrollViewChild(saveRow());
+    }
+
+    /**
+     * Delete, asked twice: the first click turns the caption red ("Delete for sure?"), the second does it. Only Save
+     * sends it to the server, as every other change here.
+     */
+    private Button deleteButton(Runnable delete) {
+        boolean[] armed = {false};
+        Button button = StaffUi.button("gui.roll_mod.tasks.admin.delete", 110, () -> {});
+        button.setOnClick(e -> {
+            if (!armed[0]) {
+                armed[0] = true;
+                button.setText(Component.translatable("gui.roll_mod.tasks.admin.delete_confirm").withStyle(ChatFormatting.RED));
+                return;
+            }
+            delete.run();
+        });
+        return button;
+    }
+
+    /* ------------------------------------------------------ a code task ------------------------------------------------------ */
+
+    /**
+     * A code task's card: the title, description and icon shown for it (blank: its own), the amount it asks for and
+     * its team multiplier, where it may appear, and delete — which hides it, a code task being part of the mod: it
+     * leaves the daily draw and the weekly and seasonal pools, and can be brought back from the list's hidden tasks.
+     */
+    private void codeCard() {
+        DailyTask task = scannedTask(codeCard);
+        if (task == null) {
+            codeCard = null;
+            list();
+            return;
+        }
+        String id = task.id();
+        TaskSettings.Look look = looks.computeIfAbsent(id, k -> new TaskSettings.Look());
+
+        UIElement top = StaffUi.row();
+        top.setOverflowVisible(true);
+        Label title = StaffUi.text(codeName(task).copy().withStyle(ChatFormatting.YELLOW));
+        title.layout(l -> l.flexBasis(0).flexGrow(1).height(StaffUi.ROW_H));
+        title.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
+        Label idLabel = StaffUi.text(Component.literal(id).withStyle(st -> st.withColor(MUTED)));
+        idLabel.layout(l -> l.width(110).height(StaffUi.ROW_H).flexShrink(0));
+        idLabel.textStyle(t -> t.textAlignVertical(Vertical.CENTER)
+                .textAlignHorizontal(com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal.RIGHT).textWrap(TextWrap.HIDE));
+        top.addChildren(title, idLabel);
+        body.addScrollViewChild(top);
+
+        body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.title", look.title, task.name().getString(), v -> look.title = v));
+        body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.desc", look.desc,
+                task.tooltip(task.baseAmount()).getString(), v -> look.desc = v));
+        body.addScrollViewChild(iconRow(look.icon, () -> {
+            look.icon = "";
+            dirty = true;
+            rebuild = true;
+        }));
+        body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.amount", amounts.getOrDefault(id, ""),
+                String.valueOf(task.baseAmount()), v -> {
+                    if (v.isBlank()) amounts.remove(id);
+                    else amounts.put(id, v.strip());
+                }));
+        body.addScrollViewChild(textRow("gui.roll_mod.tasks.admin.f.mult", multipliers.getOrDefault(id, ""), ownMult(id), v -> {
+            if (v.isBlank()) multipliers.remove(id);
+            else multipliers.put(id, v.strip());
+        }));
+        boolean passOnly = task.battlePassOnly();
+        body.addScrollViewChild(switchRow("gui.roll_mod.tasks.admin.f.daily", daily(id, passOnly),
+                v -> setDaily(id, passOnly, v)));
+        Set<String> weekly = passOnly ? weeklyChallenges : weeklyDailies;
+        body.addScrollViewChild(switchRow("gui.roll_mod.tasks.admin.f.weekly", weekly.contains(id), v -> {
+            if (v) weekly.add(id);
+            else weekly.remove(id);
+        }));
+        body.addScrollViewChild(switchRow("gui.roll_mod.tasks.admin.f.seasonal", seasonal.contains(id), v -> {
+            if (v) seasonal.add(id);
+            else seasonal.remove(id);
+        }));
+
+        UIElement buttons = StaffUi.row();
+        buttons.layout(l -> l.marginTop(6));
+        buttons.setOverflowVisible(true);
+        buttons.addChild(StaffUi.button("gui.roll_mod.tasks.admin.back", 70, () -> {
+            codeCard = null;
+            rebuild = true;
+        }));
+        if (hidden.contains(id)) {
+            buttons.addChild(StaffUi.button("gui.roll_mod.tasks.admin.restore", 110, () -> {
+                hidden.remove(id);
+                dirty = true;
+                rebuild = true;
+            }));
+        } else {
+            buttons.addChild(deleteButton(() -> {
+                hidden.add(id);
+                passDaily.remove(id);
+                weeklyDailies.remove(id);
+                weeklyChallenges.remove(id);
+                seasonal.remove(id);
+                codeCard = null;
+                dirty = true;
+                rebuild = true;
+            }));
+        }
+        body.addScrollViewChild(buttons);
+        body.addScrollViewChild(saveRow());
     }
 
     private static final int LABEL_W = 110;
@@ -473,7 +786,7 @@ final class TasksAdminPanel {
         if (!m.requiredMod.isBlank() && !mods.contains(m.requiredMod)) mods.add(m.requiredMod);
         com.lowdragmc.lowdraglib2.gui.ui.elements.Selector<String> mod = new com.lowdragmc.lowdraglib2.gui.ui.elements.Selector<>();
         mod.setCandidateUIProvider(com.lowdragmc.lowdraglib2.gui.ui.utils.UIElementProvider.text(id -> id == null ? Component.empty()
-                : id.isEmpty() ? Component.translatable("gui.roll_mod.tasks.admin.f.mod_none").withStyle(ChatFormatting.GRAY)
+                : id.isEmpty() ? Component.translatable("gui.roll_mod.tasks.admin.f.mod_none").withStyle(st -> st.withColor(MUTED))
                 : Component.literal(modName(id))));
         mod.setCandidates(mods);
         mod.setSelected(m.requiredMod, false);
@@ -494,7 +807,7 @@ final class TasksAdminPanel {
     }
 
     /** The icon: the item (or picture) it shows, a button that opens the item picker, and one that clears it. */
-    private UIElement iconRow(TaskSettings.Made m) {
+    private UIElement iconRow(String icon, Runnable clearIcon) {
         UIElement row = StaffUi.row();
         row.setOverflowVisible(true);
         Label label = StaffUi.text(Component.translatable("gui.roll_mod.tasks.admin.f.icon"));
@@ -502,22 +815,18 @@ final class TasksAdminPanel {
         label.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
         UIElement preview = new UIElement();
         preview.layout(l -> l.width(16).height(16).flexShrink(0));
-        ItemStack stack = iconStack(m.icon);
-        preview.style(st -> st.background(stack.isEmpty() ? com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.EMPTY
-                : new com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture(stack)));
+        ItemStack stack = iconStack(icon);
+        com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture shown = iconTexture(icon);
+        preview.style(st -> st.background(shown == null ? com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.EMPTY : shown));
         Button pick = StaffUi.button(stack.isEmpty()
-                ? Component.translatable("gui.roll_mod.tasks.admin.f.icon_pick").withStyle(ChatFormatting.GRAY)
+                ? Component.translatable("gui.roll_mod.tasks.admin.f.icon_pick").withStyle(st -> st.withColor(MUTED))
                 : stack.getHoverName(), 0, () -> {
             picking = 1;
             rebuild = true;
         });
         pick.layout(l -> l.flexBasis(0).flexGrow(1));
         StaffUi.leftCaption(pick);
-        Button clear = StaffUi.button(Component.literal("✕"), 16, () -> {
-            m.icon = "";
-            dirty = true;
-            rebuild = true;
-        });
+        Button clear = StaffUi.button(Component.literal("✕"), 16, clearIcon);
         row.addChildren(label, preview, pick, clear);
         return row;
     }
@@ -532,6 +841,10 @@ final class TasksAdminPanel {
 
     /** The battle pass's item picker, for the icon or a target to add. */
     private void picker() {
+        if (codeCard != null) {
+            codeIconPicker();
+            return;
+        }
         TaskSettings.Made m = made.get(card).m;
         int what = picking;
         if (what >= 4) {
@@ -565,6 +878,29 @@ final class TasksAdminPanel {
         }).show();
     }
 
+
+    /** The item picker for a code task's icon. */
+    private void codeIconPicker() {
+        String id = codeCard;
+        TaskSettings.Look look = looks.computeIfAbsent(id, k -> new TaskSettings.Look());
+        UIElement holder = new UIElement();
+        holder.layout(l -> l.flexDirection(dev.vfyjxf.taffy.style.FlexDirection.COLUMN).widthPercent(100));
+        holder.setOverflowVisible(true);
+        body.addScrollViewChild(holder);
+        String current = !look.icon.isBlank() && !look.icon.endsWith(".png") ? look.icon + "*1" : "minecraft:stone*1";
+        new BattlePassRewardEditor(holder, Component.translatable("gui.roll_mod.tasks.admin.f.icon"), current, false, picked -> {
+            ItemStack stack = com.roll_54.roll_mod.minestar.battlepass.BattlePassReward.stack(picked);
+            if (!stack.isEmpty()) {
+                look.icon = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                dirty = true;
+            }
+            picking = 0;
+            rebuild = true;
+        }, () -> {
+            picking = 0;
+            rebuild = true;
+        }).show();
+    }
 
     /** One choice in the searchable list: what goes into the field, how it reads, and an item to show by it. */
     private record Choice(String id, Component name, ItemStack icon) {}
@@ -601,7 +937,7 @@ final class TasksAdminPanel {
                 if (!c.icon().isEmpty()) {
                     icon.style(st -> st.background(new com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture(c.icon())));
                 }
-                Button pick = StaffUi.button(c.name().copy().append(Component.literal("  " + c.id()).withStyle(ChatFormatting.GRAY)), 0, () -> {
+                Button pick = StaffUi.button(c.name().copy().append(Component.literal("  " + c.id()).withStyle(st -> st.withColor(MUTED))), 0, () -> {
                     switch (what) {
                         case 5 -> m.biome = add(m.biome, c.id());
                         case 6 -> m.dimension = c.id(); // one dimension: the player is in only one
@@ -616,7 +952,13 @@ final class TasksAdminPanel {
                 row.addChildren(icon, pick);
                 results.addChild(row);
             }
-            if (shown == 0) results.addChild(StaffUi.dim("gui.roll_mod.tasks.admin.pick_none"));
+            if (shown == 0) {
+                // Stands in for the rows: their inset, light grey (CLAUDE.md).
+                Label none = StaffUi.text(Component.translatable("gui.roll_mod.tasks.admin.pick_none")
+                        .withStyle(st -> st.withColor(MUTED)));
+                none.layout(l -> l.marginTop(3).paddingLeft(HubSection.ROW_INSET));
+                results.addChild(none);
+            }
         };
         query.setTextResponder(fill::accept);
         fill.accept("");
@@ -716,7 +1058,7 @@ final class TasksAdminPanel {
 
     private static Component yesNo(boolean on) {
         return Component.translatable(on ? "gui.roll_mod.tasks.admin.yes" : "gui.roll_mod.tasks.admin.no")
-                .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+                .withStyle(st -> st.withColor(on ? 0x55FF55 : MUTED));
     }
 
     /** A label and a button that steps through {@code values} ("" first: any). */
@@ -741,7 +1083,7 @@ final class TasksAdminPanel {
     }
 
     private static Component cycleName(String key, String value) {
-        return value.isEmpty() ? Component.translatable("gui.roll_mod.tasks.admin.cond.any").withStyle(ChatFormatting.GRAY)
+        return value.isEmpty() ? Component.translatable("gui.roll_mod.tasks.admin.cond.any").withStyle(st -> st.withColor(MUTED))
                 : Component.translatable(key + "." + value);
     }
 
@@ -750,6 +1092,12 @@ final class TasksAdminPanel {
     }
 
     private UIElement textRow(String key, String value, java.util.function.Consumer<String> set) {
+        return textRow(key, value, null, set);
+    }
+
+    /** As above; {@code own}, when given, shows muted in the empty field: what a blank one keeps. */
+    private UIElement textRow(String key, String value, @javax.annotation.Nullable String own,
+                              java.util.function.Consumer<String> set) {
         UIElement row = StaffUi.row();
         Label label = StaffUi.text(Component.translatable(key));
         label.layout(l -> l.width(LABEL_W).height(StaffUi.ROW_H).flexShrink(0));
@@ -757,7 +1105,8 @@ final class TasksAdminPanel {
         TextField field = new TextField();
         field.setText(value);
         // LdLib's own placeholder reads "Empty"; an empty field here just stays empty.
-        field.textFieldStyle(t -> t.placeholder(Component.empty()));
+        field.textFieldStyle(t -> t.placeholder(own == null || own.isBlank() ? Component.empty()
+                : Component.literal(own).withStyle(st -> st.withColor(MUTED))));
         field.layout(l -> l.flexBasis(0).flexGrow(1).height(StaffUi.ROW_H));
         field.setTextResponder(t -> {
             set.accept(t);
@@ -769,22 +1118,11 @@ final class TasksAdminPanel {
 
     /* --------------------------------------------------------- save --------------------------------------------------------- */
 
+    /** Where Save and Revert were: every change is now sent on its own, with undo and redo in the tab's top row. */
     private UIElement saveRow() {
-        UIElement saveRow = StaffUi.row();
-        saveRow.layout(l -> l.marginTop(6).marginBottom(2));
-        saveRow.setOverflowVisible(true);
-        saveRow.addChildren(
-                StaffUi.button("gui.roll_mod.staff.commands.revert", 70, () -> {
-                    dirty = false;
-                    card = -1;
-                    load(ClientBattlePassCache.TASKS);
-                    rebuild = true;
-                }),
-                StaffUi.button("gui.roll_mod.hub.moderation.save", 70, () -> {
-                    dirty = false;
-                    PacketDistributor.sendToServer(new BattlePassPackets.Act("tasks/set", args()));
-                }));
-        return saveRow;
+        UIElement row = new UIElement();
+        row.layout(l -> l.height(0));
+        return row;
     }
 
     private CompoundTag args() {
@@ -827,6 +1165,13 @@ final class TasksAdminPanel {
             madeTag.add(m.toTag());
         }
         args.put("made", madeTag);
+        args.put("passDaily", list(passDaily));
+        args.put("hidden", list(hidden));
+        CompoundTag lookTag = new CompoundTag();
+        looks.forEach((id, look) -> {
+            if (!look.isEmpty()) lookTag.put(id, look.toTag());
+        });
+        args.put("looks", lookTag);
         return args;
     }
 

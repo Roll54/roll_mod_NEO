@@ -456,6 +456,9 @@ public final class DailyTasksUI {
         // every task adds is a constant, so the client appends it rather than the server syncing it.
         SimpleBinding<Integer> rewardA = intBinding(view(server, index, v -> rewardIndex(v, 0), -1), -1);
         SimpleBinding<Integer> rewardB = intBinding(view(server, index, v -> rewardIndex(v, 1), -1), -1);
+        // The starcoins a base-board task pays the viewer: set per quest stage in the daily rewards' editor.
+        SimpleBinding<Integer> coinAmount = intBinding(() -> server == null ? (int) TaskRewardPool.STARCOIN_AMOUNT
+                : (int) Math.min(Integer.MAX_VALUE, DailyTaskManager.starcoinsFor(server)), (int) TaskRewardPool.STARCOIN_AMOUNT);
         // What rerolling this slot would cost the viewer: -1 hides the button (done, or out of
         // rerolls), 0 is free. Per viewer, not per group — the price and the free allowance are
         // theirs — which the per-player server tree gives for free.
@@ -484,6 +487,7 @@ public final class DailyTasksUI {
         row.addSyncValue(prime.getSyncValue());
         row.addSyncValue(rewardA.getSyncValue());
         row.addSyncValue(rewardB.getSyncValue());
+        row.addSyncValue(coinAmount.getSyncValue());
         row.addSyncValue(rerollCost.getSyncValue());
         row.addSyncValue(rerollsLeft.getSyncValue());
 
@@ -569,7 +573,7 @@ public final class DailyTasksUI {
         row.addChildren(icon, middle, reroll);
 
         int[] shownTask = {Integer.MIN_VALUE};
-        int[] shownRewards = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        int[] shownRewards = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         boolean[] shownPresent = {true};
         row.addEventListener(UIEvents.TICK, e -> {
             DailyTask task = DailyTaskRegistry.byIndex(value(taskIndex, -1));
@@ -609,22 +613,26 @@ public final class DailyTasksUI {
             int drawnA = value(rewardA, -1);
             int drawnB = value(rewardB, -1);
             int slotKind = value(prime, 0);
-            if (shownRewards[0] != drawnA || shownRewards[1] != drawnB || shownRewards[2] != slotKind) {
+            int coinsNow = value(coinAmount, (int) TaskRewardPool.STARCOIN_AMOUNT);
+            if (shownRewards[0] != drawnA || shownRewards[1] != drawnB || shownRewards[2] != slotKind
+                    || shownRewards[3] != coinsNow) {
                 shownRewards[0] = drawnA;
                 shownRewards[1] = drawnB;
                 shownRewards[2] = slotKind;
+                shownRewards[3] = coinsNow;
 
                 rewards.clearAllChildren();
                 if (task != null) {
                     for (TaskReward reward : drawn(drawnA, drawnB)) {
                         rewards.addChild(rewardIcon(reward.icon()));
                     }
-                    // Only the base board pays starcoins; the Prime and earned slots pay their draw alone.
-                    if (slotKind == 0) {
+                    // Only the base board pays starcoins; the Prime and earned slots pay their draw alone (and none
+                    // when the stage's table pays nothing).
+                    if (slotKind == 0 && coinsNow > 0) {
                     rewards.addChild(rewardIcon(TaskRewardPool.STARCOINS.icon()));
                     // How many starcoins, written after their icon as the battle-pass points are.
                     Label coins = new Label();
-                    coins.setText(Component.literal("+" + TaskRewardPool.STARCOIN_AMOUNT).withColor(0xD7A1F9));
+                    coins.setText(Component.literal("+" + coinsNow).withColor(0xD7A1F9));
                     coins.layout(l -> l.height(REWARD_ICON).marginLeft(2).paddingTop(1));
                     coins.textStyle(t -> t.textAlignVertical(Vertical.CENTER).fontSize(7).adaptiveWidth(true));
                     rewards.addChild(coins);
@@ -665,7 +673,8 @@ public final class DailyTasksUI {
             addLine(lines, Component.literal(value(progress, 0) + " / " + value(required, 0)),
                     ChatFormatting.DARK_GRAY);
             addLine(lines, Component.translatable("gui.roll_mod.daily_tasks.rewards",
-                            rewardNames(value(rewardA, -1), value(rewardB, -1), value(prime, 0) == 0)),
+                            rewardNames(value(rewardA, -1), value(rewardB, -1),
+                                    value(prime, 0) == 0 ? value(coinAmount, (int) TaskRewardPool.STARCOIN_AMOUNT) : 0)),
                     ChatFormatting.AQUA);
             e.hoverTooltips = new HoverTooltips(lines, null, null, ItemStack.EMPTY);
         });
@@ -798,7 +807,7 @@ public final class DailyTasksUI {
     }
 
     /** {@code "8 × Diamond, 2 × Netherite Ingot, 2500 Starcoins"}, for the row tooltip. */
-    private static Component rewardNames(int first, int second, boolean coins) {
+    private static Component rewardNames(int first, int second, long coins) {
         MutableComponent out = Component.empty();
         boolean any = false;
         for (TaskReward reward : drawn(first, second)) {
@@ -806,7 +815,7 @@ public final class DailyTasksUI {
             out.append(reward.name());
             any = true;
         }
-        if (coins) out.append(any ? ", " : "").append(TaskRewardPool.STARCOINS.name());
+        if (coins > 0) out.append(any ? ", " : "").append(TaskRewardPool.starcoins(coins).name());
         return out;
     }
 

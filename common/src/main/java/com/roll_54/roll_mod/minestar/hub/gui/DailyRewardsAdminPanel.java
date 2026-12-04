@@ -98,6 +98,17 @@ final class DailyRewardsAdminPanel {
     }
 
     private final List<Bonus> bonuses = new ArrayList<>();
+    /** Starcoins per claimed daily task: at the start, and from each quest stage on (blank: the stage before's). */
+    private String starcoins = String.valueOf(com.roll_54.roll_mod.minestar.dailytasks.TaskRewardPool.STARCOIN_AMOUNT);
+    private final List<String> starcoinStages = new ArrayList<>();
+    /** Where each view was scrolled to (in pixels), so coming back from a card or a picker lands where it left. */
+    private final java.util.Map<String, Float> scrollByView = new java.util.HashMap<>();
+    /** The view shown now: its key and depth (0 the list, 1 a card, 2 a picker). */
+    private String shownView = "";
+    private int shownDepth = -1;
+    /** A scroll to put back once the rebuilt view has its height ({@code -1}: none), and for how many ticks more. */
+    private float pendingScroll = -1;
+    private int pendingTicks;
     /** The bonus whose card is open ({@code -1}: none). */
     private int bonusEntry = -1;
     /** In that card, the payout line the picker is open on ({@code -1}: a new line); null for none. */
@@ -107,9 +118,31 @@ final class DailyRewardsAdminPanel {
     /** The line whose stages are shown under it ({@code -1}: none; they open on a click on the line). */
     private int bonusLine = -1;
 
+    /** Every change is sent on its own once typing rests; undo and redo step through what was sent. */
+    private final AutoSaveHistory history = new AutoSaveHistory(this::args, tag -> {
+        load(tag);
+        rebuild = true;
+    }, tag -> PacketDistributor.sendToServer(new BattlePassPackets.Act("daily/set", tag)));
+
     DailyRewardsAdminPanel(UIElement pane, boolean client) {
         this.client = client;
         pane.addChild(body);
+    }
+
+    boolean canUndo() {
+        return history.canUndo();
+    }
+
+    boolean canRedo() {
+        return history.canRedo();
+    }
+
+    void undo() {
+        history.undo();
+    }
+
+    void redo() {
+        history.redo();
     }
 
     void enter() {
@@ -126,14 +159,55 @@ final class DailyRewardsAdminPanel {
 
     void tick() {
         if (!client) return;
-        if (ClientBattlePassCache.DAILY_VERSION != shownVersion) {
+        history.tick();
+        if (ClientBattlePassCache.DAILY_VERSION != shownVersion && !history.pending()) {
             shownVersion = ClientBattlePassCache.DAILY_VERSION;
-            if (!dirty) load(ClientBattlePassCache.DAILY);
-            rebuild = true;
+            // The server's copy; rebuilt only when it differs from what is shown, so a field being typed in keeps focus.
+            CompoundTag before = args();
+            load(ClientBattlePassCache.DAILY);
+            history.synced();
+            if (!args().equals(before)) rebuild = true;
         }
+        if (pendingScroll >= 0) applyScroll();
         if (!rebuild) return;
         rebuild = false;
         build();
+    }
+
+    /* ------------------------------------------------------ scroll ------------------------------------------------------ */
+
+    /** How far the body is scrolled, in pixels. */
+    private float scrollPixels() {
+        float range = Math.max(0, body.getContainerHeight() - body.viewPort.getContentHeight());
+        Float v = body.verticalScroller.getValue();
+        return v == null ? 0 : v * range;
+    }
+
+    /**
+     * Sets where {@code key} starts (the view left behind was remembered before its children went): where it was when coming
+     * back to it (from a deeper view, or rebuilding it in place), the top when going deeper.
+     */
+    private void switchView(String key, int depth) {
+        Float saved = scrollByView.get(key);
+        boolean back = depth < shownDepth || key.equals(shownView);
+        // A view opened from above starts at its top; a deeper one left behind starts fresh next time.
+        if (depth > shownDepth) scrollByView.keySet().removeIf(k -> !k.equals(shownView) && depthOf(k) >= depth);
+        shownView = key;
+        shownDepth = depth;
+        pendingScroll = back && saved != null ? saved : 0;
+        // The layout of the new children lands over the next ticks: put the scroll back until it has settled.
+        pendingTicks = 4;
+        applyScroll();
+    }
+
+    private static int depthOf(String key) {
+        return key.startsWith("pick") ? 2 : key.equals("list") ? 0 : 1;
+    }
+
+    private void applyScroll() {
+        float range = Math.max(0, body.getContainerHeight() - body.viewPort.getContentHeight());
+        body.verticalScroller.setValue(range <= 0 ? 0f : Math.min(1f, pendingScroll / range));
+        if (--pendingTicks <= 0) pendingScroll = -1;
     }
 
     private void load(CompoundTag tag) {
@@ -145,29 +219,34 @@ final class DailyRewardsAdminPanel {
             bonuses.add(new Bonus(b.id, String.valueOf(b.weight), b.payout, b.lineStages == null ? List.of() : b.lineStages));
         }
         if (bonusEntry >= bonuses.size()) bonusEntry = -1;
+        starcoins = String.valueOf(DailyRewardConfig.starcoins(tag));
+        starcoinStages.clear();
+        starcoinStages.addAll(DailyRewardConfig.starcoinStages(tag));
     }
 
     private void build() {
+        // Remember the view being left before its children go.
+        String key = bonusEntry >= 0 ? (bonusEditing != null ? "pick_bonus" : "bonus:" + bonusEntry)
+                : entry >= 0 ? (editing != null ? "pick_entry" : "entry:" + entry) : "list";
+        if (shownDepth >= 0) scrollByView.put(shownView, scrollPixels());
         body.clearAllScrollViewChildren();
         if (bonusEntry >= 0 && bonusEditing != null) {
             bonusPicker();
-            return;
-        }
-        if (bonusEntry >= 0) {
+        } else if (bonusEntry >= 0) {
             bonusCard();
-            return;
-        }
-        if (entry >= 0 && editing != null) {
+        } else if (entry >= 0 && editing != null) {
             itemPicker();
-            return;
-        }
-        if (entry >= 0) {
+        } else if (entry >= 0) {
             card();
-            return;
+        } else {
+            list();
         }
+        switchView(key, depthOf(key));
+    }
+
+    private void list() {
 
         body.addScrollViewChild(StaffUi.header("gui.roll_mod.dailies.admin.title"));
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.dailies.admin.hint"));
         body.addScrollViewChild(StaffUi.header("gui.roll_mod.dailies.admin.pool"));
         for (int i = 0; i < rows.size(); i++) {
             int index = i;
@@ -223,7 +302,54 @@ final class DailyRewardsAdminPanel {
         add.layout(l -> l.marginTop(3));
         body.addScrollViewChild(add);
         bonusList();
+        starcoinTable();
         body.addScrollViewChild(saveRow());
+    }
+
+    /* ---------------------------------------------- starcoins per task ---------------------------------------------- */
+
+    /**
+     * What a claimed daily task pays in starcoins: at the start, then from each quest stage on. A blank stage keeps
+     * the stage before's, shown muted in its field.
+     */
+    private void starcoinTable() {
+        UIElement header = StaffUi.header("gui.roll_mod.dailies.admin.starcoins");
+        header.layout(l -> l.marginTop(6));
+        body.addScrollViewChild(header);
+        body.addScrollViewChild(coinRow(Component.translatable("gui.roll_mod.dailies.admin.starcoins_base"), starcoins, null,
+                v -> starcoins = v));
+        long carried = Math.max(0, DailyRewardConfig.starcoinValue(starcoins));
+        while (starcoinStages.size() < STAGES.length) starcoinStages.add("");
+        for (int st = 0; st < STAGES.length; st++) {
+            int stage = st;
+            String own = starcoinStages.get(st);
+            body.addScrollViewChild(coinRow(Component.literal(STAGES[st]), own, String.valueOf(carried),
+                    v -> starcoinStages.set(stage, v)));
+            long value = DailyRewardConfig.starcoinValue(own);
+            if (value >= 0) carried = value;
+        }
+    }
+
+    /** One line of the starcoin table: its label and the amount, right-aligned; {@code carried} greys in a blank one. */
+    private UIElement coinRow(Component labelText, String value, @javax.annotation.Nullable String carried,
+                              java.util.function.Consumer<String> set) {
+        UIElement line = StaffUi.row();
+        line.setOverflowVisible(true);
+        Label label = StaffUi.text(labelText.copy().withStyle(s -> s.withColor(MUTED)));
+        label.layout(l -> l.flexBasis(0).flexGrow(1).height(StaffUi.ROW_H));
+        label.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
+        line.addChild(preview("money:1"));
+        TextField field = new TextField();
+        field.setText(value == null ? "" : value);
+        field.textFieldStyle(t -> t.placeholder(carried == null ? Component.empty()
+                : Component.translatable("gui.roll_mod.dailies.admin.same", carried).withStyle(s -> s.withColor(MUTED))));
+        field.layout(l -> l.width(90).height(StaffUi.ROW_H).flexShrink(0));
+        field.setTextResponder(t -> {
+            set.accept(t.strip());
+            dirty = true;
+        });
+        line.addChildren(label, field);
+        return line;
     }
 
     /* ---------------------------------------------- the daily bonus ---------------------------------------------- */
@@ -233,7 +359,6 @@ final class DailyRewardsAdminPanel {
         UIElement header = StaffUi.header("gui.roll_mod.dailies.admin.bonus");
         header.layout(l -> l.marginTop(6));
         body.addScrollViewChild(header);
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.dailies.admin.bonus_hint"));
         for (int i = 0; i < bonuses.size(); i++) {
             int index = i;
             Bonus bonus = bonuses.get(i);
@@ -281,7 +406,7 @@ final class DailyRewardsAdminPanel {
     /** "8-16 × Iron Ingot, 2500 starcoins…": the bonus's payout in one line. */
     private static Component summary(List<String> payout) {
         if (payout.isEmpty()) {
-            return Component.translatable("gui.roll_mod.dailies.admin.bonus_empty").withStyle(ChatFormatting.GRAY);
+            return Component.translatable("gui.roll_mod.dailies.admin.bonus_empty").withStyle(s -> s.withColor(MUTED));
         }
         net.minecraft.network.chat.MutableComponent out = Component.empty();
         for (int i = 0; i < payout.size(); i++) {
@@ -308,7 +433,6 @@ final class DailyRewardsAdminPanel {
             rebuild = true;
         }));
         body.addScrollViewChild(top);
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.dailies.admin.bonus_card_hint"));
 
         for (int i = 0; i < bonus.payout.size(); i++) {
             int index = i;
@@ -371,9 +495,6 @@ final class DailyRewardsAdminPanel {
         head.layout(l -> l.widthPercent(100).height(StaffUi.ROW_H).marginTop(2).paddingLeft(3));
         head.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
         body.addScrollViewChild(head);
-        Label hint = StaffUi.dim("gui.roll_mod.dailies.admin.bonus_line_stages_hint");
-        hint.layout(l -> l.paddingLeft(3));
-        body.addScrollViewChild(hint);
         List<String> per = bonus.lineStages.get(i);
         for (int st = 0; st < per.size() && st < STAGES.length; st++) {
             int stage = st;
@@ -545,12 +666,10 @@ final class DailyRewardsAdminPanel {
         body.addScrollViewChild(top);
 
         // As the bonus card: each line an item button and its amount from–to (rolled anew each time).
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.dailies.admin.range_hint"));
         body.addScrollViewChild(rangeLine(Component.translatable("gui.roll_mod.dailies.admin.base"), row[1],
                 -1, spec -> row[1] = spec, null));
 
         body.addScrollViewChild(StaffUi.header("gui.roll_mod.dailies.admin.stages"));
-        body.addScrollViewChild(StaffUi.dim("gui.roll_mod.dailies.admin.stages_hint"));
         List<String> stages = stages(row);
         String shown = row[1];
         for (int st = 0; st < com.roll_54.roll_mod.minestar.dailytasks.TaskRewardPool.STAGES; st++) {
@@ -564,7 +683,7 @@ final class DailyRewardsAdminPanel {
                 line.addChild(stageLabel(STAGES[st]));
                 line.addChild(preview(previewSpec(shown)));
                 Button pick = StaffUi.button(Component.translatable("gui.roll_mod.dailies.admin.same", describeLine(shown))
-                        .withStyle(ChatFormatting.DARK_GRAY), 0, () -> {
+                        .withStyle(s -> s.withColor(MUTED)), 0, () -> {
                     editing = index;
                     rebuild = true;
                 });
@@ -584,7 +703,7 @@ final class DailyRewardsAdminPanel {
     }
 
     private static Label stageLabel(String text) {
-        Label label = StaffUi.text(Component.literal(text).withStyle(ChatFormatting.GRAY));
+        Label label = StaffUi.text(Component.literal(text).withStyle(s -> s.withColor(MUTED)));
         label.layout(l -> l.width(60).height(StaffUi.ROW_H).flexShrink(0));
         label.textStyle(t -> t.textAlignVertical(Vertical.CENTER));
         return label;
@@ -598,7 +717,7 @@ final class DailyRewardsAdminPanel {
                                 java.util.function.Consumer<String> set, @javax.annotation.Nullable Runnable remove) {
         UIElement line = StaffUi.row();
         line.setOverflowVisible(true);
-        Label label = StaffUi.text(labelText.copy().withStyle(ChatFormatting.GRAY));
+        Label label = StaffUi.text(labelText.copy().withStyle(s -> s.withColor(MUTED)));
         label.layout(l -> l.width(60).height(StaffUi.ROW_H).flexShrink(0));
         label.textStyle(t -> t.textAlignVertical(Vertical.CENTER));
         line.addChildren(label, preview(previewSpec(spec)));
@@ -677,38 +796,39 @@ final class DailyRewardsAdminPanel {
         dirty = true;
     }
 
+    /** Where Save and Revert were: every change is now sent on its own, with undo and redo in the tab's top row. */
     private UIElement saveRow() {
-        UIElement saveRow = StaffUi.row();
-        saveRow.layout(l -> l.marginTop(6).marginBottom(2));
-        saveRow.setOverflowVisible(true);
-        saveRow.addChildren(
-                StaffUi.button("gui.roll_mod.staff.commands.revert", 70, () -> {
-                    dirty = false;
-                    entry = -1;
-                    bonusEntry = -1;
-                    load(ClientBattlePassCache.DAILY);
-                    rebuild = true;
-                }),
-                StaffUi.button("gui.roll_mod.hub.moderation.save", 70, () -> {
-                    CompoundTag args = new CompoundTag();
-                    ListTag list = new ListTag();
-                    for (String[] row : rows) list.add(StringTag.valueOf(String.join("|", row)));
-                    args.put("rows", list);
-                    ListTag bonusList = new ListTag();
-                    for (Bonus b : bonuses) {
-                        int w;
-                        try {
-                            w = Math.max(0, Integer.parseInt(b.weight.strip()));
-                        } catch (NumberFormatException e) {
-                            w = 1;
-                        }
-                        bonusList.add(StringTag.valueOf(DailyRewardConfig.bonusRowByLine(b.id, w, b.payout, b.lineStages)));
-                    }
-                    args.put("bonus", bonusList);
-                    dirty = false;
-                    PacketDistributor.sendToServer(new BattlePassPackets.Act("daily/set", args));
-                }));
-        return saveRow;
+        UIElement row = new UIElement();
+        row.layout(l -> l.height(0));
+        return row;
+    }
+
+    /** What is sent to the server: the whole state of the editor. */
+    private CompoundTag args() {
+        CompoundTag args = new CompoundTag();
+        ListTag list = new ListTag();
+        for (String[] row : rows) list.add(StringTag.valueOf(String.join("|", row)));
+        args.put("rows", list);
+        ListTag bonusList = new ListTag();
+        for (Bonus b : bonuses) {
+            int w;
+            try {
+                w = Math.max(0, Integer.parseInt(b.weight.strip()));
+            } catch (NumberFormatException e) {
+                w = 1;
+            }
+            bonusList.add(StringTag.valueOf(DailyRewardConfig.bonusRowByLine(b.id, w, b.payout, b.lineStages)));
+        }
+        args.put("bonus", bonusList);
+        long base = DailyRewardConfig.starcoinValue(starcoins);
+        args.putLong("starcoins", base < 0 ? com.roll_54.roll_mod.minestar.dailytasks.TaskRewardPool.STARCOIN_AMOUNT : base);
+        ListTag coinStages = new ListTag();
+        for (String st : starcoinStages) {
+            long v = DailyRewardConfig.starcoinValue(st);
+            coinStages.add(StringTag.valueOf(v < 0 ? "" : String.valueOf(v)));
+        }
+        args.put("starcoinStages", coinStages);
+        return args;
     }
 
     private static UIElement preview(String spec) {

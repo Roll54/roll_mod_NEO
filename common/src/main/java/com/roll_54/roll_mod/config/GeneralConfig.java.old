@@ -22,7 +22,7 @@ public final class GeneralConfig {
             .comment("Replace vanilla armor absorption formula")
             .define("custom_pvp", true);
 
-    // приклад списку предметів (залишив як заготовку, не обов’язково)
+    // приклад списку предметів (залишив як заготовку, не обов'язково)
     // private static final ModConfigSpec.ConfigValue<List<? extends String>> ITEM_STRINGS =
     //        BUILDER.comment("Items example list").defineListAllowEmpty("items",
     //                List.of("minecraft:iron_ingot"), GeneralConfig::validateItemName);

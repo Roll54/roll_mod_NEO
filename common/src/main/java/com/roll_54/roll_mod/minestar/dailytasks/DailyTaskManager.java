@@ -227,6 +227,14 @@ public final class DailyTaskManager {
         return TaskRewardPool.draw(rng, TaskRewardPool.NUM_PER_TASK, stage(server, group));
     }
 
+    /** What a claimed base-board task pays {@code player} in starcoins now: the table at their group's quest stage. */
+    public static long starcoinsFor(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null) return TaskRewardPool.STARCOIN_AMOUNT;
+        DailyRewardConfig.get(); // the server's own file, loaded (and applied) the first time
+        return DailyRewardConfig.starcoinsAt(stage(server, DailyTaskGroups.of(player)));
+    }
+
     /**
      * How far into the quest book the group is (0 = stone age, 1 = bronze … 7 = IV): the furthest of its online
      * members, by the battle pass's block quests. Scales the ingots a task pays.
@@ -257,8 +265,8 @@ public final class DailyTaskManager {
     /** Draws {@code count} task ids, preferring one per hook. */
     private static List<String> pick(Random rng, int count) {
         List<DailyTask> shuffled = new ArrayList<>(DailyTaskRegistry.all());
-        shuffled.removeIf(DailyTask::battlePassOnly); // the battle pass's own challenges never land on the board
-        shuffled.removeIf(t -> TaskSettings.dailyDisabled(t.id())); // switched off in the Moderation tab's task editor
+        // Switched off or deleted in the Moderation tab's task editor; a battle-pass-only task only when let on there.
+        shuffled.removeIf(t -> !TaskSettings.dailyAllowed(t));
         Collections.shuffle(shuffled, rng);
         onePerFish(shuffled);
 
@@ -600,8 +608,8 @@ public final class DailyTaskManager {
     @Nullable
     private static String pickReplacement(DailyTasksState.GroupState gs, int index, Random rng) {
         List<DailyTask> shuffled = new ArrayList<>(DailyTaskRegistry.all());
-        shuffled.removeIf(DailyTask::battlePassOnly); // the battle pass's own challenges never land on the board
-        shuffled.removeIf(t -> TaskSettings.dailyDisabled(t.id())); // switched off in the Moderation tab's task editor
+        // Switched off or deleted in the Moderation tab's task editor; a battle-pass-only task only when let on there.
+        shuffled.removeIf(t -> !TaskSettings.dailyAllowed(t));
         Collections.shuffle(shuffled, rng);
         onePerFish(shuffled);
 
@@ -739,7 +747,11 @@ public final class DailyTaskManager {
             reward.grant(player);
         }
         // Starcoins come from the base board only: an earned extra slot or the Prime slot pays its draw, not money.
-        if (index != gs.primeIndex() && gs.bonusIndex(index) < 0) TaskRewardPool.STARCOINS.grant(player);
+        // How many: the daily rewards' starcoin table at the group's quest stage.
+        if (index != gs.primeIndex() && gs.bonusIndex(index) < 0) {
+            long coins = DailyRewardConfig.starcoinsAt(stage(server, group));
+            if (coins > 0) TaskRewardPool.starcoins(coins).grant(player);
+        }
         return ClaimResult.OK;
     }
 

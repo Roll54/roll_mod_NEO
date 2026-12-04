@@ -23,7 +23,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -38,7 +37,6 @@ final class BattlePassRewardEditor {
 
     private static final int CELL = 18;
     private static final int GRID_MAX = 160;
-    private static List<Item> sorted;
 
     private final UIElement into;
     private final Component heading;
@@ -97,8 +95,14 @@ final class BattlePassRewardEditor {
         title.layout(l -> l.flexBasis(0).flexGrow(1).height(StaffUi.ROW_H));
         title.textStyle(t -> t.textAlignVertical(Vertical.CENTER));
         top.addChildren(title,
-                StaffUi.button("gui.roll_mod.battlepass.admin.cancel", 60, cancel),
-                StaffUi.button("gui.roll_mod.battlepass.admin.done", 60, () -> done.accept(spec.strip())));
+                StaffUi.button("gui.roll_mod.battlepass.admin.cancel", 60, () -> {
+                    closeSide();
+                    cancel.run();
+                }),
+                StaffUi.button("gui.roll_mod.battlepass.admin.done", 60, () -> {
+                    closeSide();
+                    done.accept(spec.strip());
+                }));
         top.setOverflowVisible(true);
         into.addChild(top);
 
@@ -107,35 +111,62 @@ final class BattlePassRewardEditor {
         now.layout(l -> l.marginTop(3));
         into.addChild(now);
 
-        // The kind.
+        // The kind: one button, right click for the next kind, left click for the previous one.
         BattlePassReward.Kind kind = BattlePassReward.kind(spec);
-        UIElement kinds = StaffUi.row();
-        kinds.setOverflowVisible(true);
+        List<BattlePassReward.Kind> kinds = new ArrayList<>();
         for (BattlePassReward.Kind k : BattlePassReward.Kind.values()) {
-            if (k == BattlePassReward.Kind.CHOICE && !allowChoice) continue;
-            kinds.addChild(StaffUi.button(Component.translatable("gui.roll_mod.battlepass.admin.kind." + k.name().toLowerCase(Locale.ROOT))
-                    .withStyle(k == kind ? ChatFormatting.YELLOW : ChatFormatting.WHITE), 70, () -> {
-                if (k == kind) return;
-                spec = switch (k) {
-                    case ITEM -> "minecraft:diamond*1";
-                    case MONEY -> BattlePassReward.MONEY + "1000";
-                    case SKIN -> BattlePassReward.SKIN + "random";
-                    case CHOICE -> {
-                        options = new ArrayList<>(spec.isBlank() ? List.of() : List.of(spec));
-                        yield BattlePassReward.choice(options);
-                    }
-                };
-                show();
-            }));
+            if (k != BattlePassReward.Kind.CHOICE || allowChoice) kinds.add(k);
         }
-        into.addChild(kinds);
+        UIElement kindRow = StaffUi.row();
+        kindRow.setOverflowVisible(true);
+        Button kindButton = StaffUi.button(Component.translatable("gui.roll_mod.battlepass.admin.kind",
+                Component.translatable("gui.roll_mod.battlepass.admin.kind." + kind.name().toLowerCase(Locale.ROOT))
+                        .withStyle(ChatFormatting.YELLOW)), 0, () -> {});
+        kindButton.layout(l -> l.flexBasis(0).flexGrow(1));
+        kindButton.addEventListener(UIEvents.MOUSE_DOWN, e -> {
+            if (e.button != 0 && e.button != 1) return;
+            int at = Math.max(0, kinds.indexOf(kind));
+            int step = e.button == 1 ? 1 : -1;
+            switchKind(kinds.get(Math.floorMod(at + step, kinds.size())));
+            e.stopPropagation();
+        }, true);
+        hint(kindButton, "gui.roll_mod.battlepass.admin.kind.tip");
+        kindRow.addChild(kindButton);
+        into.addChild(kindRow);
 
+        RewardSidePicker side = RewardSidePicker.current();
+        if (side != null && kind != BattlePassReward.Kind.ITEM && kind != BattlePassReward.Kind.SKIN) side.hide();
         switch (kind) {
             case ITEM -> itemBody();
             case MONEY -> moneyBody();
             case SKIN -> skinBody();
             case CHOICE -> choiceBody();
         }
+    }
+
+    private void switchKind(BattlePassReward.Kind k) {
+        if (k == BattlePassReward.kind(spec)) return;
+        spec = switch (k) {
+            case ITEM -> "minecraft:diamond*1";
+            case MONEY -> BattlePassReward.MONEY + "1000";
+            case SKIN -> BattlePassReward.SKIN + "random";
+            case CHOICE -> {
+                options = new ArrayList<>(spec.isBlank() ? List.of() : List.of(spec));
+                yield BattlePassReward.choice(options);
+            }
+        };
+        show();
+    }
+
+    /** Leaving the editor: the side column goes with it. */
+    private static void closeSide() {
+        RewardSidePicker side = RewardSidePicker.current();
+        if (side != null) side.hide();
+    }
+
+    private static void hint(UIElement element, String key) {
+        element.addEventListener(UIEvents.HOVER_TOOLTIPS, e -> e.hoverTooltips = new HoverTooltips(
+                List.of(Component.translatable(key)), null, null, ItemStack.EMPTY));
     }
 
     /* ------------------------------------------------------- item ------------------------------------------------------ */
@@ -170,6 +201,15 @@ final class BattlePassRewardEditor {
         row.addChildren(countLabel, countField, hand);
         into.addChild(row);
 
+        RewardSidePicker side = RewardSidePicker.current();
+        if (side != null) {
+            // The grid is in the column beside the panel; this editor stays short, with no scroll of its own.
+            side.showItems(id[0], picked -> {
+                spec = picked + "*" + count[0];
+                show();
+            });
+            return;
+        }
         TextField search = new TextField();
         search.layout(l -> l.widthPercent(100).height(StaffUi.ROW_H).marginTop(3));
         into.addChild(StaffUi.fieldLabel("gui.roll_mod.battlepass.admin.search"));
@@ -215,23 +255,7 @@ final class BattlePassRewardEditor {
 
     /** Every item, roll_mod's first, then Modern Industrialization's, then vanilla, then the rest; built once. */
     private static List<Item> items() {
-        if (sorted == null) {
-            List<Item> all = new ArrayList<>();
-            for (Item item : BuiltInRegistries.ITEM) if (item != Items.AIR) all.add(item);
-            all.sort(Comparator.<Item>comparingInt(i -> rank(BuiltInRegistries.ITEM.getKey(i).getNamespace()))
-                    .thenComparing(i -> BuiltInRegistries.ITEM.getKey(i).toString()));
-            sorted = List.copyOf(all);
-        }
-        return sorted;
-    }
-
-    private static int rank(String namespace) {
-        return switch (namespace) {
-            case "roll_mod" -> 0;
-            case "modern_industrialization" -> 1;
-            case "minecraft" -> 2;
-            default -> 3;
-        };
+        return RewardSidePicker.items();
     }
 
     /* ------------------------------------------------------ money ------------------------------------------------------ */
@@ -257,6 +281,15 @@ final class BattlePassRewardEditor {
     /* ------------------------------------------------------- skin ------------------------------------------------------ */
 
     private void skinBody() {
+        RewardSidePicker side = RewardSidePicker.current();
+        if (side != null) {
+            // Searched and picked in the column beside the panel, each skin shown as its icon.
+            side.showSkins(spec, picked -> {
+                spec = picked;
+                show();
+            });
+            return;
+        }
         into.addChild(pickRow(Component.translatable("gui.roll_mod.battlepass.reward.random_skin"),
                 spec.equals(BattlePassReward.SKIN + "random"), () -> spec = BattlePassReward.SKIN + "random"));
         for (ItemSkinDefinition skin : ItemSkinRegistry.all()) {
@@ -277,7 +310,6 @@ final class BattlePassRewardEditor {
     /* ------------------------------------------------------ choice ----------------------------------------------------- */
 
     private void choiceBody() {
-        into.addChild(StaffUi.dim("gui.roll_mod.battlepass.admin.choice_hint"));
         for (int i = 0; i < options.size(); i++) {
             int index = i;
             UIElement row = StaffUi.row();

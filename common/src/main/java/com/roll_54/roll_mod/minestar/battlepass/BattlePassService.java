@@ -281,8 +281,8 @@ public final class BattlePassService {
         // TaskSettings.starcoinsPerCup each. The cap
         // is the longer of the two tracks, so a free player who buys Prime later still has its levels to open.
         BattlePassConfig config = BattlePassConfig.get();
-        long cap = Math.max((long) BattlePassConfig.FREE_LEVELS * Math.max(1, config.pointsPerLevel),
-                (long) BattlePassConfig.PRIME_LEVELS * Math.max(1, config.pointsPerPrimeLevel));
+        long cap = Math.max(config.freeThreshold(BattlePassConfig.FREE_LEVELS),
+                config.primeThreshold(BattlePassConfig.PRIME_LEVELS));
         long total = data.points + amount;
         long excess = Math.max(0, total - Math.max(cap, data.points));
         data.points = Math.min(total, Math.max(cap, data.points));
@@ -363,11 +363,13 @@ public final class BattlePassService {
     /* ---------------------------------------------------- levels --------------------------------------------------- */
 
     public static int freeLevel(long points) {
-        return (int) Math.min(BattlePassConfig.FREE_LEVELS, points / Math.max(1, BattlePassConfig.get().pointsPerLevel));
+        // The first epochs' levels cost less (BattlePassConfig.firstLevelCosts), the rest pointsPerLevel each.
+        return BattlePassConfig.get().freeLevel(points);
     }
 
     public static int primeLevel(long points) {
-        return (int) Math.min(BattlePassConfig.PRIME_LEVELS, points / Math.max(1, BattlePassConfig.get().pointsPerPrimeLevel));
+        // The first epochs cost less here too (BattlePassConfig.primeCost).
+        return BattlePassConfig.get().primeLevel(points);
     }
 
     /** The furthest quest stage {@code player} has opened in a row: 0 before the bronze quest, up to 7 (IV). */
@@ -487,6 +489,7 @@ public final class BattlePassService {
         tag.putInt("season", config.season);
         tag.putLong("points", data.points);
         tag.putInt("ppl", config.pointsPerLevel);
+        tag.putIntArray("firstCosts", config.firstCosts());
         tag.putInt("pplPrime", config.pointsPerPrimeLevel);
         tag.putInt("pDaily", config.pointsDaily);
         tag.putInt("pEasy", config.pointsEasy);
@@ -592,6 +595,7 @@ public final class BattlePassService {
         tag.putInt("season", config.season);
         CompoundTag numbers = new CompoundTag();
         for (String key : NUMBERS) numbers.putInt(key, number(config, key));
+        numbers.putIntArray("firstLevelCosts", config.firstCosts());
         tag.put("numbers", numbers);
         ListTag gates = new ListTag();
         config.gates.forEach(g -> gates.add(StringTag.valueOf(g == null ? "" : g)));
@@ -620,6 +624,10 @@ public final class BattlePassService {
         BattlePassConfig config = BattlePassConfig.get();
         CompoundTag numbers = args.getCompound("numbers");
         for (String key : NUMBERS) if (numbers.contains(key)) setNumber(config, key, numbers.getInt(key));
+        if (numbers.contains("firstLevelCosts")) {
+            config.firstLevelCosts.clear();
+            for (int cost : numbers.getIntArray("firstLevelCosts")) config.firstLevelCosts.add(Math.max(1, cost));
+        }
         ListTag gates = args.getList("gates", net.minecraft.nbt.Tag.TAG_STRING);
         for (int i = 0; i < Math.min(gates.size(), BattlePassConfig.BLOCKS); i++) config.gates.set(i, gates.getString(i).strip());
         ListTag free = args.getList("free", net.minecraft.nbt.Tag.TAG_STRING);
@@ -629,8 +637,8 @@ public final class BattlePassService {
         config.save();
         // Live: everyone's pass is rebuilt from the saved settings at once.
         applyChanges(player.server);
+        // No chat line: the editor sends every change on its own, and a line each time would flood the chat.
         sendAdmin(player);
-        player.sendSystemMessage(Component.translatable("msg.roll_mod.battlepass.saved").withStyle(ChatFormatting.GREEN));
     }
 
     /* ---------------------------------------------------- events --------------------------------------------------- */
@@ -732,8 +740,8 @@ public final class BattlePassService {
                         .then(Commands.argument("targets", EntityArgument.players()).executes(ctx -> {
                             var targets = EntityArgument.getPlayers(ctx, "targets");
                             BattlePassConfig config = BattlePassConfig.get();
-                            long full = Math.max((long) BattlePassConfig.FREE_LEVELS * config.pointsPerLevel,
-                                    (long) BattlePassConfig.PRIME_LEVELS * config.pointsPerPrimeLevel);
+                            long full = Math.max(config.freeThreshold(BattlePassConfig.FREE_LEVELS),
+                                    config.primeThreshold(BattlePassConfig.PRIME_LEVELS));
                             BattlePassState state = BattlePassState.get(ctx.getSource().getServer());
                             for (ServerPlayer p : targets) {
                                 state.player(p.getUUID()).points = Math.max(state.player(p.getUUID()).points, full);

@@ -10,7 +10,7 @@
 
   "screen.travel_anchors.travel_anchor": "Якір подорожі",
   "screen.travel_anchors.search": "Пошук",
-  "screen.travel_anchors.nameless": "Введіть ім’я, щоб використовувати його",
+  "screen.travel_anchors.nameless": "Введіть ім'я, щоб використовувати його",
 
   "tooltip.travel_anchors.travel_anchor_block": "Подивіться на це із посохом подорожі або чарами Телепортації, щоб телепортуватися.",
   "tooltip.travel_anchors.travel_staff": "ПКМ крадькома, щоб телепортуватися на невелику відстань. Подивіться на якір подорожі, щоб переміститися до нього.",
@@ -29,7 +29,7 @@
   "block.travelanchors.travel_anchor": "Якір подорожі",
   "screen.travelanchors.travel_anchor": "Якір подорожі",
   "screen.travelanchors.search": "Пошук",
-  "screen.travelanchors.nameless": "Введіть ім’я, щоб використовувати його",
+  "screen.travelanchors.nameless": "Введіть ім'я, щоб використовувати його",
   "tooltip.travelanchors.travel_anchor_block": "Подивіться на це із посохом подорожі або чарами Телепортації, щоб телепортуватися.",
   "tooltip.travelanchors.travel_staff": "ПКМ крадькома, щоб телепортуватися на невелику відстань. Подивіться на якір подорожі, щоб переміститися до нього.",
   "travelanchors.tp.success": "Телепортовано на %s.",

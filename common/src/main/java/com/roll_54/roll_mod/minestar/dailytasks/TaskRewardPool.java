@@ -87,6 +87,17 @@ public final class TaskRewardPool {
             STARCOIN_AMOUNT,
             1);
 
+    /**
+     * The flat per-task payout for {@code amount} starcoins: {@link #STARCOINS} with another amount, as the daily
+     * rewards' starcoin table sets it per quest stage ({@code DailyRewardConfig#starcoinsAt}).
+     */
+    public static TaskReward starcoins(long amount) {
+        if (amount == STARCOIN_AMOUNT) return STARCOINS;
+        return new TaskReward.Currency("starcoins", STARCOINS.icon(),
+                Component.translatable("gui.roll_mod.daily_tasks.reward.starcoins", amount),
+                CurrencyType.MAIN, amount, 1);
+    }
+
     private TaskRewardPool() {}
 
     /** roll_mod's own redstone dust, which the rest of the pack uses; vanilla redstone only if it is missing. */

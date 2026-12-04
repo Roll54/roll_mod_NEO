@@ -227,7 +227,7 @@ public class RolltemModelProvider extends ItemModelProvider {
 
         getBuilder(ItemRegistry.HEARTUPGRADE_SCULK_REGENERATION.get().toString())
                 .parent(new ModelFile.UncheckedModelFile("item/generated"))
-                .texture("layer0", ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "item/curio/nanomachines"));
+                .texture("layer0", ResourceLocation.fromNamespaceAndPath(RollMod.MODID, "item/cyberware/heartupgrade_sculk_regeneration"));
 
         getBuilder(ItemRegistry.SCULK_INJECTION.get().toString())
                 .parent(new ModelFile.UncheckedModelFile("item/generated"))
