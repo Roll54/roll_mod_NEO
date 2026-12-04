@@ -25,7 +25,8 @@ import static org.lwjgl.opengl.GL32C.*;
  * <ul>
  *   <li>the player bases, each for {@link #SLIDE_SECONDS}, crossfading into the next;</li>
  *   <li>the ModernTech logo, top middle, with the RAM in use under it;</li>
- *   <li>the shown base's name, season and builders, bottom left, sliding in from the left as each
+ *   <li>the shown base's name, season and builders (and, for a build contest winner, a line saying
+ *       so above them), bottom left, sliding in from the left as each
  *       base appears (the CSS fadeInLeft: 1s ease-out, from 20px left and transparent);</li>
  *   <li>the loading bars, bottom right, in the player's hub theme.</li>
  * </ul>
@@ -37,12 +38,18 @@ final class LoadingScene {
     private static final float CROSSFADE_SECONDS = 1.2f;
     private static final float TEXT_IN_SECONDS = 1f;
     private static final int MAX_BARS = 2;
+    /** Above a build contest winner's name. */
+    private static final String WINNER_TEXT = "Build contest winner";
 
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("roll_mod-earlywindow");
 
+    /** NeoForge's font, ASCII only: used until {@link #text} is baked, and if that fails. */
     private final SimpleFont font;
     private final int fontTexture;
-    private final int lineSpacing;
+    private int lineSpacing;
+    /** Monocraft with Cyrillic; baked on the first frame (needs the render thread). */
+    @Nullable private EarlyFont textFont;
+    private boolean textFontTried;
     private final ThemeColours theme = ThemeColours.load();
     private final MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
     private final ExecutorService decoder = Executors.newSingleThreadExecutor(r -> {
@@ -78,6 +85,16 @@ final class LoadingScene {
     }
 
     void render(SimpleBufferBuilder bb, RenderElement.DisplayContext ctx) {
+        if (!textFontTried) {
+            textFontTried = true;
+            try {
+                textFont = EarlyFont.bake();
+            } catch (Throwable t) {
+                LOGGER.warn("Could not bake the loading screen font", t);
+            }
+            if (textFont == null) LOGGER.warn("Loading screen font not baked; text is ASCII only");
+            else lineSpacing = textFont.lineSpacing();
+        }
         long now = System.nanoTime();
         advance(now);
         int s = ctx.scale();
@@ -220,7 +237,7 @@ final class LoadingScene {
         int pad = 5 * s;
         int barWidth = 180 * s;
         int barHeight = 3 * s;
-        int textWidth = font.stringWidth(memoryText);
+        int textWidth = stringWidth(memoryText);
         int width = Math.max(textWidth, barWidth) + 2 * pad;
         int x = (w - width) / 2;
         int height = pad + lineSpacing + 2 * s + barHeight + pad;
@@ -245,17 +262,26 @@ final class LoadingScene {
         float alpha = eased;
         int shift = Math.round(-20 * s * (1 - eased));
 
+        String badge = slide.winner() ? WINNER_TEXT : "";
         String title = slide.description();
         String meta = join(slide.date(), slide.authors());
-        if (title.isEmpty() && meta.isEmpty()) return 0;
+        if (badge.isEmpty() && title.isEmpty() && meta.isEmpty()) return 0;
         int pad = 6 * s;
-        int lines = (title.isEmpty() ? 0 : 1) + (meta.isEmpty() ? 0 : 1);
-        int width = Math.max(font.stringWidth(title) + s, font.stringWidth(meta)) + 2 * pad;
+        int lines = (badge.isEmpty() ? 0 : 1) + (title.isEmpty() ? 0 : 1) + (meta.isEmpty() ? 0 : 1);
+        int width = Math.max(Math.max(stringWidth(badge) + s, stringWidth(title) + s),
+                stringWidth(meta)) + 2 * pad;
         int height = lines * lineSpacing + 2 * pad;
         int x = 12 * s + shift;
         int y = h - 12 * s - height;
         panel(bb, ctx, x, y, width, height, alpha);
         int ty = y + pad;
+        if (!badge.isEmpty()) {
+            // The theme's accent, bold, with an accent stripe down the panel's left edge.
+            fill(bb, ctx, x, y, 2 * s, height, abgr(theme.accent(), alpha));
+            text(bb, ctx, x + pad, ty, badge, theme.accent(), alpha);
+            text(bb, ctx, x + pad + s, ty, badge, theme.accent(), alpha);
+            ty += lineSpacing;
+        }
         if (!title.isEmpty()) {
             // Bold, as the design's 18px bold: the line twice, one pixel apart.
             text(bb, ctx, x + pad, ty, title, theme.text(), alpha);
@@ -322,6 +348,17 @@ final class LoadingScene {
 
     private void text(SimpleBufferBuilder bb, RenderElement.DisplayContext ctx, int x, int y, String text, int argb, float alpha) {
         if (text.isEmpty()) return;
+        if (textFont != null) {
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, textFont.texture());
+            ctx.elementShader().updateTextureUniform(0);
+            ctx.elementShader().updateRenderTypeUniform(ElementShader.RenderType.FONT);
+            bb.begin(SimpleBufferBuilder.Format.POS_TEX_COLOR, SimpleBufferBuilder.Mode.QUADS);
+            textFont.addText(bb, x, y, text, abgr(argb, alpha));
+            bb.draw();
+            glBindTexture(GL_TEXTURE_2D, 0);
+            return;
+        }
         ctx.elementShader().updateTextureUniform(fontTexture);
         ctx.elementShader().updateRenderTypeUniform(ElementShader.RenderType.FONT);
         bb.begin(SimpleBufferBuilder.Format.POS_TEX_COLOR, SimpleBufferBuilder.Mode.QUADS);
@@ -366,15 +403,19 @@ final class LoadingScene {
         return a << 24 | b << 16 | g << 8 | r;
     }
 
+    private int stringWidth(String text) {
+        return textFont != null ? textFont.stringWidth(text) : font.stringWidth(text);
+    }
+
     private static int withAlpha(int argb, int alpha) {
         return (alpha & 0xFF) << 24 | (argb & 0xFFFFFF);
     }
 
     private String clip(String text, int width) {
-        if (font.stringWidth(text) <= width) return text;
+        if (stringWidth(text) <= width) return text;
         String dots = "...";
         int end = text.length();
-        while (end > 0 && font.stringWidth(text.substring(0, end) + dots) > width) end--;
+        while (end > 0 && stringWidth(text.substring(0, end) + dots) > width) end--;
         return text.substring(0, end) + dots;
     }
 

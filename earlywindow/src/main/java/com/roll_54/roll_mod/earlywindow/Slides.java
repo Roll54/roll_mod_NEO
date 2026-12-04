@@ -17,24 +17,30 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The player bases shown behind the loading screen, one per JSON file in
- * {@code common/src/main/resources/assets/roll_mod/loading/} (built into the earlywindow jar only):
+ * The player bases shown behind the loading screen, all listed in the one file
+ * {@code common/src/main/resources/assets/roll_mod/loading/slides.json} (built into the earlywindow
+ * jar only), an array with one object per slide:
  * <pre>
- * {
- *   "image": "spawn.png",            // next to the JSON; PNG or JPG
- *   "date": "Season 3",              // which ModernTech season it is from
- *   "description": "Spawn Megabase", // the building's name
- *   "authors": "Roll54, Lorp_ooo"    // who built it
- * }
+ * [
+ *   {
+ *     "image": "spawn.png",            // next to slides.json; PNG or JPG
+ *     "date": "Season 3",              // which ModernTech season it is from
+ *     "description": "Spawn Megabase", // the building's name
+ *     "authors": "Roll54, Lorp_ooo",   // who built it
+ *     "winner": true                   // optional: won a build contest (default false)
+ *   }
+ * ]
  * </pre>
  * Keys are matched case-insensitively. The early window's font has Latin letters only.
  */
 final class Slides {
 
     static final String DIR = "/roll_mod-loading/";
+    static final String FILE = "slides.json";
     private static final Logger LOGGER = LoggerFactory.getLogger("roll_mod-earlywindow");
 
-    record Slide(String image, String date, String description, String authors) {}
+    /** @param winner the build won a build contest; marked on its caption */
+    record Slide(String image, String date, String description, String authors, boolean winner) {}
 
     /** A decoded image, RGBA, ready for upload; {@link #free} once uploaded. */
     record Pixels(ByteBuffer data, int width, int height) {
@@ -45,28 +51,31 @@ final class Slides {
 
     private Slides() {}
 
-    /** Every slide in the jar, shuffled — a new order each launch. */
+    /** Every slide in {@link #FILE}, shuffled — a new order each launch. */
     static List<Slide> loadShuffled() {
         List<Slide> slides = new ArrayList<>();
-        String index = readText("index.txt");
-        if (index == null) return slides;
-        for (String line : index.split("\n")) {
-            String name = line.trim();
-            if (name.isEmpty()) continue;
-            String json = readText(name);
-            if (json == null) continue;
-            try {
-                Map<String, String> fields = parseFlatObject(json);
-                String image = fields.get("image");
-                if (image == null || image.isBlank()) {
-                    LOGGER.warn("Loading slide {} has no \"image\"; skipped", name);
-                    continue;
-                }
-                slides.add(new Slide(image.trim(), fields.getOrDefault("date", ""),
-                        fields.getOrDefault("description", ""), fields.getOrDefault("authors", "")));
-            } catch (IllegalArgumentException e) {
-                LOGGER.warn("Loading slide {} is not valid JSON: {}", name, e.getMessage());
+        String json = readText(FILE);
+        if (json == null) {
+            LOGGER.warn("No {} in the jar; the loading screen has no slides", FILE);
+            return slides;
+        }
+        List<Map<String, String>> entries;
+        try {
+            entries = parseArrayOfFlatObjects(json);
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("{} is not valid JSON: {}", FILE, e.getMessage());
+            return slides;
+        }
+        for (int n = 0; n < entries.size(); n++) {
+            Map<String, String> fields = entries.get(n);
+            String image = fields.get("image");
+            if (image == null || image.isBlank()) {
+                LOGGER.warn("Loading slide #{} in {} has no \"image\"; skipped", n + 1, FILE);
+                continue;
             }
+            slides.add(new Slide(image.trim(), fields.getOrDefault("date", ""),
+                    fields.getOrDefault("description", ""), fields.getOrDefault("authors", ""),
+                    "true".equalsIgnoreCase(fields.getOrDefault("winner", "").trim())));
         }
         Collections.shuffle(slides);
         return slides;
@@ -112,16 +121,41 @@ final class Slides {
     }
 
     /**
-     * A JSON object of string values — all a slide is. No JSON library is reachable this early, and
-     * this one shape does not need one. Non-string values are kept as their raw text.
+     * A JSON array of objects with string values — all the slide list is. No JSON library is
+     * reachable this early, and this one shape does not need one. Non-string values are kept as
+     * their raw text.
      */
-    static Map<String, String> parseFlatObject(String json) {
-        Map<String, String> out = new HashMap<>();
+    static List<Map<String, String>> parseArrayOfFlatObjects(String json) {
+        List<Map<String, String>> out = new ArrayList<>();
         int[] i = {0};
         skipSpace(json, i);
+        expect(json, i, '[');
+        skipSpace(json, i);
+        if (peek(json, i) == ']') {
+            next(json, i);
+        } else {
+            while (true) {
+                skipSpace(json, i);
+                out.add(parseFlatObject(json, i));
+                skipSpace(json, i);
+                char c = next(json, i);
+                if (c == ']') break;
+                if (c != ',') throw new IllegalArgumentException("expected ',' or ']' at " + (i[0] - 1));
+            }
+        }
+        skipSpace(json, i);
+        if (i[0] < json.length()) throw new IllegalArgumentException("unexpected text after ']' at " + i[0]);
+        return out;
+    }
+
+    private static Map<String, String> parseFlatObject(String json, int[] i) {
+        Map<String, String> out = new HashMap<>();
         expect(json, i, '{');
         skipSpace(json, i);
-        if (peek(json, i) == '}') return out;
+        if (peek(json, i) == '}') {
+            next(json, i);
+            return out;
+        }
         while (true) {
             skipSpace(json, i);
             String key = readString(json, i);

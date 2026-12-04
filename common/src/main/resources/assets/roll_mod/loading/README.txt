@@ -2,19 +2,33 @@ Loading-screen slides (the player bases shown while the game loads)
 ====================================================================
 
 This folder: common/src/main/resources/assets/roll_mod/loading/
-One JSON file per slide, with its image next to it in this folder (any file name, ending in .json):
+Every slide is listed in the one file slides.json, an array with one object per slide; the
+images go next to it in this folder:
 
-    {
-      "image": "spawn_megabase.png",
-      "date": "Season 3",
-      "description": "Spawn Megabase",
-      "authors": "Roll54, Lorp_ooo"
-    }
+    [
+      {
+        "image": "spawn_megabase.png",
+        "date": "Season 3",
+        "description": "Spawn Megabase",
+        "authors": "Roll54, Lorp_ooo"
+      },
+      {
+        "image": "autumn_village.png",
+        ...
+      }
+    ]
+
+To add a slide, drop its image here and add an object to the array. Other .json files in this
+folder are ignored. If slides.json is missing or not valid JSON, the loading screen has no slides
+(see the log for "roll_mod-earlywindow").
 
   image        file name of the picture in this folder. PNG or JPG only (no WebP).
   date         which ModernTech season the build is from.
   description  the building's name. Shown bold, bottom left.
   authors      who built it. Shown under the name, after the season.
+  winner       optional, true or false (default false): the build won a build contest. Adds a
+               "Build contest winner" line in the theme's accent colour above the name, and an
+               accent stripe down the caption's left edge.
 
 Keys are not case-sensitive ("Date", "AuthorS" work too). Text: Latin letters only, the
 early-window font has no Cyrillic.

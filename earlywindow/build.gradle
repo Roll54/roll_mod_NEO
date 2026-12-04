@@ -10,10 +10,9 @@
 //
 // Without the jar but with that setting, FML finds no such provider and shows no early window at all.
 //
-// The slides — a JSON and an image each — are in common/src/main/resources/assets/roll_mod/loading/
-// (with roll_mod's other assets, though left out of roll_mod's jar), shipped as they are under
-// roll_mod-loading/ in the jar, with an index of the JSONs generated at build time (a jar cannot be
-// listed from the module layer).
+// The slides are in common/src/main/resources/assets/roll_mod/loading/ (with roll_mod's other assets,
+// though left out of roll_mod's jar): one slides.json listing every slide, and their images next to
+// it, shipped as they are under roll_mod-loading/ in the jar.
 
 base {
     archivesName = 'roll_mod-earlywindow'
@@ -25,27 +24,11 @@ neoForge {
 
 def loadingDir = rootProject.file('common/src/main/resources/assets/roll_mod/loading')
 
-def generateLoadingIndex = tasks.register('generateLoadingIndex') {
-    def out = layout.buildDirectory.dir('generated/loadingIndex')
-    inputs.dir(loadingDir).optional()
-    outputs.dir(out)
-    doLast {
-        def dir = out.get().dir('roll_mod-loading').asFile
-        dir.mkdirs()
-        def names = loadingDir.exists()
-                ? (loadingDir.listFiles().findAll { it.isFile() && it.name.endsWith('.json') }*.name).sort()
-                : []
-        new File(dir, 'index.txt').text = names.join('\n') + (names ? '\n' : '')
-    }
-}
-
 tasks.processResources {
-    dependsOn generateLoadingIndex
     from(loadingDir) {
         into 'roll_mod-loading'
-        include '*.json', '*.png', '*.jpg', '*.jpeg'
+        include 'slides.json', '*.png', '*.jpg', '*.jpeg'
     }
-    from(layout.buildDirectory.dir('generated/loadingIndex'))
     // The same logo the title screen uses.
     from(rootProject.file('common/src/main/resources/assets/roll_mod/textures/gui/title/moderntech_logo.png')) {
         into 'roll_mod-loading'

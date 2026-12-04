@@ -1,0 +1,46 @@
+[
+  {
+    "image": "hueri_temple.png",
+    "date": "Переходить між сезонами",
+    "description": "Храм присвячений Hueri",
+    "authors": "Roll_54, Evora, Laurelin"
+  },
+  {
+    "image": "spawn_fall.png",
+    "date": "Осінній сезон 2026",
+    "description": "Спавн",
+    "authors": "Roll_54, Evora, Laurelin"
+  },
+  {
+    "image": "vitos_base.png",
+    "date": "Осінній сезон 2026",
+    "description": "Космічна станція на орбіті",
+    "authors": "Vitos, epicj2942, str_slova",
+    "winner": true
+  },
+  {
+    "image": "djfhff.png",
+    "date": "Осінній сезон 2026",
+    "description": "База djfhff",
+    "authors": "djfhff"
+  },
+  {
+    "image": "_SubForest_.png",
+    "date": "Осінній сезон 2026",
+    "description": "База _SubForest_ у горі",
+    "authors": "_SubForest_"
+  },
+  {
+  "image": "solar_panel.png",
+  "date": "Осінній сезон 2026",
+  "description": "Гігантська сонячна панель на меркурії",
+  "authors": "Vitos"
+  },
+  {
+    "image": "hikari_base_march.png",
+    "date": "Весняний сезон 2026",
+    "description": "База Hikari",
+    "authors": "Serv, Hikari",
+    "winner": true
+  }
+]

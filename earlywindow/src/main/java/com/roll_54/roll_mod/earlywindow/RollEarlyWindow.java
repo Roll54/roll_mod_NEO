@@ -6,6 +6,8 @@ import net.neoforged.fml.earlydisplay.EarlyFramebuffer;
 import net.neoforged.fml.earlydisplay.RenderElement;
 import net.neoforged.fml.earlydisplay.SimpleBufferBuilder;
 import net.neoforged.fml.earlydisplay.SimpleFont;
+import net.neoforged.fml.loading.progress.ProgressMeter;
+import net.neoforged.fml.loading.progress.StartupNotificationManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +37,13 @@ public class RollEarlyWindow extends DisplayWindow {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("roll_mod-earlywindow");
     private static final String PACKAGE = "net.neoforged.fml.earlydisplay.";
+    /**
+     * Seconds to hold loading on this screen before mods load, to look at it: JVM property
+     * {@code -Droll_mod.loadingHoldSeconds=120}. 0 (the default) holds nothing.
+     */
+    private static final String HOLD_PROPERTY = "roll_mod.loadingHoldSeconds";
+
+    private Runnable tick;
 
     @Override
     public String name() {
@@ -43,7 +52,7 @@ public class RollEarlyWindow extends DisplayWindow {
 
     @Override
     public Runnable initialize(String[] arguments) {
-        Runnable tick = super.initialize(arguments);
+        tick = super.initialize(arguments);
         try {
             install();
         } catch (Throwable t) {
@@ -71,6 +80,34 @@ public class RollEarlyWindow extends DisplayWindow {
             field("loadingOverlay").set(this, newInstance);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("roll_mod early window: NeoForge's loading overlay not found", e);
+        }
+        holdForCheck();
+    }
+
+    /**
+     * Keeps the game on this screen for {@link #HOLD_PROPERTY} seconds, with a bar counting them down.
+     * Runs on the main thread just before mods load; keeps the window responsive meanwhile.
+     */
+    private void holdForCheck() {
+        int seconds = Integer.getInteger(HOLD_PROPERTY, 0);
+        if (seconds <= 0) return;
+        LOGGER.info("Holding the loading screen for {} s ({})", seconds, HOLD_PROPERTY);
+        ProgressMeter bar = StartupNotificationManager.addProgressBar("Loading screen check: " + seconds + " s", seconds);
+        long start = System.nanoTime();
+        long end = start + seconds * 1_000_000_000L;
+        try {
+            int shown = 0;
+            while (System.nanoTime() < end) {
+                if (tick != null) tick.run();
+                int elapsed = (int) ((System.nanoTime() - start) / 1_000_000_000L);
+                for (; shown < elapsed && shown < seconds; shown++) bar.increment();
+                bar.label("Loading screen check: " + (seconds - shown) + " s left");
+                Thread.sleep(50);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            bar.complete();
         }
     }
 
