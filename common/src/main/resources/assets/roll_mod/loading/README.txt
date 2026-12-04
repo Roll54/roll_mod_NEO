@@ -27,11 +27,11 @@ folder are ignored. If slides.json is missing or not valid JSON, the loading scr
   description  the building's name. Shown bold, bottom left.
   authors      who built it. Shown under the name, after the season.
   winner       optional, true or false (default false): the build won a build contest. Adds a
-               "Build contest winner" line in the theme's accent colour above the name, and an
+               "Переможець будівельного конкурсу" line in the theme's accent colour above the name, and an
                accent stripe down the caption's left edge.
 
-Keys are not case-sensitive ("Date", "AuthorS" work too). Text: Latin letters only, the
-early-window font has no Cyrillic.
+Keys are not case-sensitive ("Date", "AuthorS" work too). Text: Latin and Cyrillic (Ukrainian;
+Ґ/ґ is drawn as Г/г).
 
 The image is drawn to fill a 16:9 screen; anything wider or taller is cropped evenly from both
 sides. 1920x1080 is ideal; it is rendered at 1708x960 (earlyWindowFBScale = 2), so smaller images

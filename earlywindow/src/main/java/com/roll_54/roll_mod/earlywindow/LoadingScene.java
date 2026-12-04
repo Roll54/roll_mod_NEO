@@ -39,7 +39,7 @@ final class LoadingScene {
     private static final float TEXT_IN_SECONDS = 1f;
     private static final int MAX_BARS = 2;
     /** Above a build contest winner's name. */
-    private static final String WINNER_TEXT = "Build contest winner";
+    private static final String WINNER_TEXT = "Переможець будівельного конкурсу";
 
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("roll_mod-earlywindow");
 
