@@ -442,6 +442,14 @@ public final class WarpTab {
         name.layout(l -> l.flexBasis(0).flexGrow(1).flexShrink(1).height(MARK));
         name.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
         name.setOverflowVisible(false);
+        // Cut short, the whole name shows on hover.
+        Component fullName = LegacyText.display(warp.name());
+        name.addEventListener(UIEvents.HOVER_TOOLTIPS, e -> {
+            int width = net.minecraft.client.Minecraft.getInstance().font.width(fullName);
+            if (width > name.getContentWidth()) {
+                e.hoverTooltips = new HoverTooltips(List.of(fullName), null, null, ItemStack.EMPTY);
+            }
+        });
         row.addChild(name);
         // ▲▼ move it in the player's order, then the star (pins it to the top, as on Eden_LD's waystones), then the
         // pearl that travels at once — the same row the homes have.

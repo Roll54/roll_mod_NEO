@@ -77,7 +77,9 @@ public abstract class GuiGraphicsRecolorMixin {
     }
 
     private static ResourceLocation glyphs(ResourceLocation texture) {
-        if (!com.roll_54.roll_mod.minestar.theme.ThemeGlyphs.has(texture) || !GuiRecolor.on()) return null;
+        // Not over a sheet drawn as it is (Extreme Sound Muffler's now): its icons are there already.
+        if (!com.roll_54.roll_mod.minestar.theme.ThemeGlyphs.has(texture) || !GuiRecolor.on()
+                || GuiRecolor.keepsOwnColours(texture)) return null;
         return com.roll_54.roll_mod.minestar.theme.ThemeGlyphs.overlay(texture, GuiRecolor.labelColor(0x404040));
     }
 

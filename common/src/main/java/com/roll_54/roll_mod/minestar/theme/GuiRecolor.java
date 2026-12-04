@@ -104,6 +104,9 @@ public final class GuiRecolor {
      */
     private static final java.util.Set<String> OWN_COLOURS = java.util.Set.of();
 
+    /** Extreme Sound Muffler's classes: its screen is never recoloured ({@link #forScreen}). */
+    private static final String ESM_PACKAGE = "com.leobeliik.extremesoundmuffler.";
+
     public static boolean keepsOwnColours(@Nullable net.minecraft.resources.ResourceLocation texture) {
         if (texture == null) return false;
         // Atlases of pictures, not of GUI frames: potion effect icons (mob_effects), and items or blocks drawn as flat
@@ -265,6 +268,8 @@ public final class GuiRecolor {
         // Only with "Use the hub theme everywhere" on: off, every vanilla and mod screen stays as it is.
         if (!UiThemeState.forceEverywhere()) return null;
         if (screen instanceof ModularUIContainerScreen || screen instanceof ModularUIScreen) return null;
+        // Extreme Sound Muffler's own screen is left exactly as the mod draws it: its art, fills, text and buttons.
+        if (screen.getClass().getName().startsWith(ESM_PACKAGE)) return null;
         // A container the LdLib skin draws whole is themed already. On an overlay-skinned one only the background was
         // replaced: what the screen still draws itself (arrows, progress bars, the enchanting book, a mod's own
         // widgets) is recoloured here automatically, so it matches the theme's panel without any new textures.

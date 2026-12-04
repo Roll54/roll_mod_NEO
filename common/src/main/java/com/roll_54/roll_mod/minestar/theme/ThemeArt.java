@@ -46,6 +46,8 @@ public final class ThemeArt {
         if (failed || !UiThemeState.forceEverywhere() || UiThemeState.get().recolor() == null) return null;
         Screen screen = Minecraft.getInstance().screen;
         if (screen == null || isAe2(screen)) return null;
+        // Extreme Sound Muffler's screen keeps its own look: its buttons, fields and sliders as the mod draws them.
+        if (screen.getClass().getName().startsWith(ESM_PACKAGE)) return null;
         if (screen instanceof com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen
                 || screen instanceof com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen) return null;
         return get();
@@ -133,6 +135,20 @@ public final class ThemeArt {
 
     /** A widget that keeps its own look: neither the theme's button art nor the recolour is put on it. */
     public interface KeepsOwnLook {}
+
+    /**
+     * Whether {@code widget} is drawn as vanilla draws it, never in the theme's art: a {@link KeepsOwnLook} widget,
+     * Extreme Sound Muffler's buttons (its inventory button paints its icon where a label goes, and over the theme's
+     * art the icon was lost) and every button on Extreme Sound Muffler's own screen, which the theme leaves alone.
+     */
+    public static boolean keepsOwnLook(Object widget) {
+        if (widget instanceof KeepsOwnLook) return true;
+        if (widget.getClass().getName().startsWith(ESM_PACKAGE)) return true;
+        net.minecraft.client.gui.screens.Screen screen = net.minecraft.client.Minecraft.getInstance().screen;
+        return screen != null && screen.getClass().getName().startsWith(ESM_PACKAGE);
+    }
+
+    private static final String ESM_PACKAGE = "com.leobeliik.extremesoundmuffler.";
 
     /**
      * {@link #draw}, see-through: for the art that takes the place of vanilla's translucent backgrounds (the menu

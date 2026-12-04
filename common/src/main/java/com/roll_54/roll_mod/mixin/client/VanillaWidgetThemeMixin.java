@@ -23,7 +23,7 @@ public abstract class VanillaWidgetThemeMixin {
             target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V"))
     private void roll_mod$themedButton(GuiGraphics graphics, ResourceLocation sprite, int x, int y, int w, int h,
                                        Operation<Void> original) {
-        ThemeArt.Art art = this instanceof ThemeArt.KeepsOwnLook ? null : ThemeArt.active();
+        ThemeArt.Art art = ThemeArt.keepsOwnLook(this) ? null : ThemeArt.active();
         // Green OreUI's button art is the grey Ore one: its green lives only in the recolour. There vanilla's own
         // button sprite is drawn instead and recoloured into the same greens as the panel it sits on.
         if (art == null || ThemeArt.buttonsRecoloured()) {
@@ -52,7 +52,7 @@ public abstract class VanillaWidgetThemeMixin {
             target = "Lnet/minecraft/client/gui/components/AbstractButton;renderString(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;I)V"))
     private void roll_mod$labelWithoutShadow(AbstractButton self, GuiGraphics graphics, net.minecraft.client.gui.Font font,
                                              int color, Operation<Void> original) {
-        boolean flat = !(this instanceof ThemeArt.KeepsOwnLook) && ThemeArt.active() != null
+        boolean flat = !ThemeArt.keepsOwnLook(this) && ThemeArt.active() != null
                 && com.roll_54.roll_mod.minestar.theme.LightText.active();
         if (!flat) {
             original.call(self, graphics, font, color);
@@ -70,6 +70,6 @@ public abstract class VanillaWidgetThemeMixin {
             target = "Lnet/minecraft/client/gui/components/AbstractButton;renderString(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;I)V"),
             index = 2)
     private int roll_mod$themedLabel(int color) {
-        return this instanceof ThemeArt.KeepsOwnLook || ThemeArt.active() == null ? color : ThemeArt.text(color);
+        return ThemeArt.keepsOwnLook(this) || ThemeArt.active() == null ? color : ThemeArt.text(color);
     }
 }
