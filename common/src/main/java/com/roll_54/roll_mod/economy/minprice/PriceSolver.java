@@ -58,8 +58,22 @@ public final class PriceSolver {
     UNRESOLVED
   }
 
-  /** A key's price and why it has it. */
-  public record Entry(double price, Source source, String recipeId) {}
+  /**
+   * A key's price and why it has it. The price is whole starcoins, rounded up as the tooltip shows it: every
+   * computed price is rounded the moment it is set, so what is built from it is built from whole prices too.
+   */
+  public record Entry(double price, Source source, String recipeId) {
+    public Entry {
+      price = whole(price);
+    }
+  }
+
+  /** {@code value} rounded up to whole starcoins (0 stays 0); a hair over a whole number is that number. */
+  public static double whole(double value) {
+    if (Double.isNaN(value) || value <= 0) return 0;
+    if (value >= CAP) return CAP;
+    return Math.ceil(value - 1e-9);
+  }
 
   public record Result(Map<String, Entry> entries, List<String> cycles, List<String> unresolved) {}
 
@@ -75,15 +89,15 @@ public final class PriceSolver {
    * @param outputWeights share of a recipe's cost each output takes per unit; missing means 1
    * @param forcedRecipes key → the only recipe its price is computed from (config {@code itemRecipes})
    * @param minimum the absolute minimal price of one unit: what an item no recipe makes is worth. It is
-   *     not applied to computed prices, which stay exact so cheap inputs (planks, sticks, water at 0) and
-   *     recipe multipliers carry through; the minimum is enforced only where a unit is sold
+   *     not applied to computed prices (rounded up to whole starcoins, see {@link Entry}), so inputs priced at 0
+   *     (water, blacklisted items) carry through; the minimum is enforced only where a unit is sold
    *     ({@link MinPriceService#unitFloor}, {@link ClientMinPrices#unit}).
    */
   public PriceSolver(
       Collection<Recipe> recipes, Map<String, Double> fixed, Map<String, Double> outputWeights,
       Map<String, String> forcedRecipes, double minimum) {
     this.forcedRecipes = forcedRecipes;
-    this.minimum = Math.max(0, minimum);
+    this.minimum = whole(minimum);
     this.recipes = new ArrayList<>(recipes);
     this.recipes.sort(Comparator.comparing(Recipe::id));
     this.fixed = fixed;

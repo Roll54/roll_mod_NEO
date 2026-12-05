@@ -66,7 +66,7 @@ public record SyncMinPricesPacket(Map<String, Double> items, Map<String, Double>
         () -> {
           ClientMinPrices.ITEMS = payload.items();
           ClientMinPrices.FLUIDS = payload.fluids();
-          ClientMinPrices.MINIMUM = payload.minimum();
+          ClientMinPrices.MINIMUM = PriceSolver.whole(payload.minimum());
         });
   }
 }
