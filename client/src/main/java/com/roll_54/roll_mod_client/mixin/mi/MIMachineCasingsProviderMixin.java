@@ -32,7 +32,7 @@ public class MIMachineCasingsProviderMixin {
 
         @SuppressWarnings("unchecked")
         ModelProvider<BlockModelBuilder> provider = (ModelProvider<BlockModelBuilder>) (Object) this;
-        provider.getBuilder(casing.key.toString()).customLoader((parent, helper) -> new FusionConnectingLoaderBuilder(parent, helper, blockId));
+        provider.getBuilder(casing.key.toString()).customLoader((parent, helper) -> new FusionConnectingLoaderBuilder(parent, helper, blockId, casing.key));
         ci.cancel();
     }
 }

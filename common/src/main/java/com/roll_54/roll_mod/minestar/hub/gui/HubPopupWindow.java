@@ -66,15 +66,8 @@ public final class HubPopupWindow {
         // Whatever in-hub panel is up gives way, as one popup replaces another inside the hub.
         HubSection.closeInHubPanel();
 
-        // The window's edge: the in-hub popup's themed frame, so the desktop window has a border of its own.
-        UIElement frame = new UIElement();
-        frame.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).heightPercent(100).paddingAll(FRAME));
-        frame.style(s -> s.background(HubSection.frameFor(frame)));
         UIElement root = new UIElement();
-        root.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).flexBasis(0).flexGrow(1));
-        // The theme's own panel look, as the hub window has it ("panel_bg").
-        root.addClass("panel_bg");
-        frame.addChild(root);
+        UIElement frame = framed(root);
 
         UIElement titleBar = new UIElement();
         titleBar.layout(l -> l.flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER)
@@ -112,9 +105,12 @@ public final class HubPopupWindow {
         // Moved by its bar only with the windows setting on (Settings → Hub).
         if (HubWindowState.get().resizableWindows()) window.setDragArea(titleBar);
         window.setOnCloseRequested(HubPopupWindow::close);
+        // The window draws at the game's gui scale, so it is at least the popup's own size at that scale (border and
+        // title bar included): at 1.6 desktop pixels per hub pixel alone, a gui scale of 2 or more squeezed the body
+        // into too little room and cut its text off.
         float scale = SCALE * floating.windowScale();
-        int w = Math.max(ModularUIWindow.MIN_WIDTH, Math.round(floating.width() * scale));
-        int h = Math.max(ModularUIWindow.MIN_HEIGHT, Math.round(floating.height() * scale) + TITLE_H);
+        int w = fit(Math.round(floating.width() * scale), floating.width() + 2 * FRAME, true);
+        int h = fit(Math.round(floating.height() * scale) + TITLE_H, floating.height() + TITLE_H + 2 * FRAME, false);
         int[] at = centre(w, h);
         // Resizable from the edges only with the setting on (Settings → Hub). Before open(): LdLib reads it there
         // (it defaults to resizable), so setting it afterwards changed nothing.
@@ -129,6 +125,34 @@ public final class HubPopupWindow {
         current = window;
         currentFloating = floating;
         return true;
+    }
+
+    /**
+     * The window's edge around {@code root}: the in-hub popup's themed frame, so the desktop window has a border of
+     * its own, with {@code root} inside it wearing the theme's panel look ("panel_bg"). Returns the frame, the
+     * window's top element; {@code root} is laid out as a column filling it.
+     */
+    static UIElement framed(UIElement root) {
+        UIElement frame = new UIElement();
+        frame.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).heightPercent(100).paddingAll(FRAME));
+        frame.style(s -> s.background(HubSection.frameFor(frame)));
+        root.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).flexBasis(0).flexGrow(1));
+        root.addClass("panel_bg");
+        frame.addChild(root);
+        return frame;
+    }
+
+    /**
+     * A window side in desktop pixels: {@code desktop}, but never smaller than {@code gui} hub pixels at the game's gui
+     * scale (the window draws at that scale, so less squeezes the body and cuts its text off), nor larger than the
+     * game window ({@code horizontal}: its width, else its height).
+     */
+    static int fit(long desktop, int gui, boolean horizontal) {
+        com.mojang.blaze3d.platform.Window game = net.minecraft.client.Minecraft.getInstance().getWindow();
+        long wanted = Math.max(desktop, (long) Math.ceil(gui * game.getGuiScale()));
+        int limit = horizontal ? game.getScreenWidth() : game.getScreenHeight();
+        int min = horizontal ? ModularUIWindow.MIN_WIDTH : ModularUIWindow.MIN_HEIGHT;
+        return (int) Math.max(min, Math.min(wanted, Math.max(min, limit)));
     }
 
     /**

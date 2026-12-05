@@ -44,7 +44,8 @@ public final class HubConfirm {
                             .verticalScrollDisplay(ScrollDisplay.AUTO)
                             .horizontalScrollDisplay(ScrollDisplay.NEVER));
                     text.viewContainer(c -> c.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100)));
-                    text.viewPort(v -> v.layout(l -> l.paddingAll(0)));
+                    // Text keeps clear of the scroller's frame (the hub's 7px viewport padding).
+                    text.viewPort(v -> v.layout(l -> l.paddingAll(7)));
                     message.layout(l -> l.widthPercent(100));
                     message.textStyle(t -> t.textWrap(TextWrap.WRAP));
                     text.addScrollViewChild(message);

@@ -25,8 +25,17 @@ public final class HubNotice {
 
     public HubNotice(Component title) {
         floating = HubSection.popup(title, HubBadge.texture(), W, H, body -> {
-            message.layout(l -> l.widthPercent(100).flexBasis(0).flexGrow(1));
+            // In a scroller over the button, text clear of its frame: a long notice used to run on under the button.
+            com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView text = new com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView();
+            text.layout(l -> l.widthPercent(100).flexBasis(0).flexGrow(1).marginBottom(4));
+            text.scrollerStyle(s -> s.mode(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode.VERTICAL)
+                    .verticalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO)
+                    .horizontalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.NEVER));
+            text.viewContainer(c -> c.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100)));
+            text.viewPort(v -> v.layout(l -> l.paddingAll(7)));
+            message.layout(l -> l.widthPercent(100));
             message.textStyle(t -> t.textWrap(TextWrap.WRAP));
+            text.addScrollViewChild(message);
 
             UIElement buttons = new UIElement();
             buttons.layout(l -> l.flexDirection(FlexDirection.ROW).widthPercent(100).height(ROW_H).flexShrink(0));
@@ -35,7 +44,7 @@ public final class HubNotice {
             ok.layout(l -> l.flexBasis(0).flexGrow(1).heightPercent(100));
             ok.setOnClick(e -> floating.close());
             buttons.addChild(ok);
-            body.addChildren(message, buttons);
+            body.addChildren(text, buttons);
         }).windowed().noCloseButton();
     }
 

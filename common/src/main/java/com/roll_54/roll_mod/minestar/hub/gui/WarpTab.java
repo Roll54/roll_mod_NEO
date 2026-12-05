@@ -202,7 +202,22 @@ public final class WarpTab {
         HubSection.Floating changeWindow = HubSection.popup(
                 Component.translatable("gui.roll_mod.hub.change.title"), CHANGE_W, CHANGE_H, content -> {
                     content.layout(l -> l.flexDirection(FlexDirection.COLUMN));
-                    changeBody[0] = content;
+                    // Scrolls inside the window's frame, as the homes' Change window does: a long description pushed
+                    // the buttons past the bottom edge.
+                    com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView scroll =
+                            new com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView();
+                    // 3px: room for the buttons' bevelled edges, drawn a pixel past their box on AE2 and Ore.
+                    scroll.viewPort(v -> v.layout(l -> l.paddingAll(3)));
+                    scroll.layout(l -> l.widthPercent(100).flexBasis(0).flexGrow(1));
+                    scroll.scrollerStyle(st -> st.mode(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode.VERTICAL)
+                            .verticalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.AUTO)
+                            .horizontalScrollDisplay(com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay.NEVER));
+                    scroll.viewContainer(c -> c.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100)));
+                    UIElement inner = new UIElement();
+                    inner.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100));
+                    scroll.addScrollViewChild(inner);
+                    content.addChild(scroll);
+                    changeBody[0] = inner;
                 }).windowed();
 
         // The warm-up, counted down where the player is looking: the server keeps the hub open

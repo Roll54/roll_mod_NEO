@@ -6,5 +6,8 @@
     "all": "modern_industrialization:block/desh_machine_casing_mct",
     "particle": "modern_industrialization:block/desh_machine_casing"
   },
-  "connections": { "type": "match_block", "ignore_missing": true, "block": "modern_industrialization:desh_machine_casing" }
+  "connections": [
+    { "type": "match_block", "ignore_missing": true, "block": "modern_industrialization:desh_machine_casing" },
+    { "type": "mi_ct:machine_casing", "casings": ["modern_industrialization:desh_machine_casing"] }
+  ]
 }

@@ -6,5 +6,8 @@
     "all": "extended_industrialization:block/steel_plated_bricks_mct",
     "particle": "extended_industrialization:block/steel_plated_bricks"
   },
-  "connections": { "type": "match_block", "ignore_missing": true, "block": "extended_industrialization:steel_plated_bricks" }
+  "connections": [
+    { "type": "match_block", "ignore_missing": true, "block": "extended_industrialization:steel_plated_bricks" },
+    { "type": "mi_ct:machine_casing", "casings": ["extended_industrialization:steel_plated_bricks"] }
+  ]
 }

@@ -13,16 +13,24 @@ import net.neoforged.neoforge.common.data.ExistingFileHelper;
  */
 public final class FusionConnectingLoaderBuilder extends CustomLoaderBuilder<BlockModelBuilder> {
     private final ResourceLocation block;
+    /** The machine casing the model is for, so machines showing it join each other; null for none. */
+    private final @org.jetbrains.annotations.Nullable ResourceLocation casing;
 
     public FusionConnectingLoaderBuilder(BlockModelBuilder parent, ExistingFileHelper helper, ResourceLocation block){
+        this(parent, helper, block, null);
+    }
+
+    public FusionConnectingLoaderBuilder(BlockModelBuilder parent, ExistingFileHelper helper, ResourceLocation block,
+                                         @org.jetbrains.annotations.Nullable ResourceLocation casing){
         super(ResourceLocation.fromNamespaceAndPath("fusion", "model"), parent, helper, false);
         this.block = block;
+        this.casing = casing;
     }
 
     @Override
     public JsonObject toJson(JsonObject json){
         json = super.toJson(json);
-        MiCasingConnectedTextures.writeConnectingModel(json, block, true);
+        MiCasingConnectedTextures.writeConnectingModel(json, block, true, casing);
         return json;
     }
 }

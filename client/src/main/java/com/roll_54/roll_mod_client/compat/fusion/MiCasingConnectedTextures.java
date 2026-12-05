@@ -51,6 +51,7 @@ public final class MiCasingConnectedTextures {
     );
 
     private static final ResourceLocation MI_MACHINE_PREDICATE = ResourceLocation.fromNamespaceAndPath("mi_ct", "is_mi_machine");
+    private static final ResourceLocation MACHINE_CASING_PREDICATE = ResourceLocation.fromNamespaceAndPath("mi_ct", "machine_casing");
 
     private static Set<ResourceLocation> casings;
 
@@ -119,6 +120,15 @@ public final class MiCasingConnectedTextures {
      * it is {@code <casing ns>:machine_casing/<casing>}, the casing faces of machines using the block.
      */
     public static void writeConnectingModel(JsonObject json, ResourceLocation block, boolean machineFace){
+        writeConnectingModel(json, block, machineFace, null);
+    }
+
+    /**
+     * As above; with a {@code casing} (the machine casing key the model is for), a machine's casing faces also join
+     * the machines next to it showing that same casing: hatches to each other and to their controller.
+     */
+    public static void writeConnectingModel(JsonObject json, ResourceLocation block, boolean machineFace,
+                                            @org.jetbrains.annotations.Nullable ResourceLocation casing){
         json.addProperty("loader", "fusion:model");
         json.addProperty("type", "connecting");
         json.addProperty("parent", "minecraft:block/cube_all");
@@ -126,7 +136,20 @@ public final class MiCasingConnectedTextures {
         textures.addProperty("all", block.withPath(path -> "block/" + path + (machineFace ? "_mct" : "_ct")).toString());
         textures.addProperty("particle", block.withPath(path -> "block/" + path).toString());
         json.add("textures", textures);
-        json.add("connections", connections(block, machineFace));
+        json.add("connections", machineFace && casing != null ? machineConnections(block, casing) : connections(block, machineFace));
+    }
+
+    /** The casing block itself, or a machine (hatch, controller) showing the same casing. */
+    private static JsonElement machineConnections(ResourceLocation block, ResourceLocation casing){
+        JsonArray array = new JsonArray();
+        array.add(connections(block, true));
+        JsonObject sameCasing = new JsonObject();
+        sameCasing.addProperty("type", MACHINE_CASING_PREDICATE.toString());
+        JsonArray casings = new JsonArray();
+        casings.add(casing.toString());
+        sameCasing.add("casings", casings);
+        array.add(sameCasing);
+        return array;
     }
 
     private static JsonElement connections(ResourceLocation block, boolean machineFace){

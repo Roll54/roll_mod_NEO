@@ -251,7 +251,7 @@ public final class PlayerInteractionsTab {
                     Label amountLabel = new Label();
                     amountLabel.setText(Component.translatable("gui.roll_mod.hub.interactions.money.amount"));
                     amountLabel.layout(l -> l.width(60).heightPercent(100).flexShrink(0));
-                    amountLabel.textStyle(t -> t.textAlignVertical(Vertical.CENTER));
+                    amountLabel.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
                     amount.layout(l -> l.flexBasis(0).flexGrow(1).heightPercent(100));
                     amountRow.addChildren(amountLabel, amount);
 
@@ -259,7 +259,7 @@ public final class PlayerInteractionsTab {
                     Label receiveLabel = new Label();
                     receiveLabel.setText(Component.translatable("gui.roll_mod.hub.interactions.money.receive"));
                     receiveLabel.layout(l -> l.flexBasis(0).flexGrow(1).heightPercent(100));
-                    receiveLabel.textStyle(t -> t.textAlignVertical(Vertical.CENTER));
+                    receiveLabel.textStyle(t -> t.textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
                     FriendsTab.hint(receiveLabel, "gui.roll_mod.hub.interactions.money.receive.tip");
                     receive.setOn(false);
                     receive.setOnSwitchChanged(on -> asking[0] = on);

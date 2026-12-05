@@ -57,6 +57,9 @@ public final class HubInfoWindow {
     /** The size it opens at; the player can resize it from there. */
     private static final int WIDTH = 700;
     private static final int HEIGHT = 560;
+    /** The least it opens at, in hub pixels (scaled by the game's gui scale). */
+    private static final int GUI_WIDTH = 320;
+    private static final int GUI_HEIGHT = 250;
 
     private static final int TITLE_H = 14;
     private static final int TITLE_FILL = 0x30FFFFFF;
@@ -95,9 +98,8 @@ public final class HubInfoWindow {
         }
 
         UIElement root = new UIElement();
-        root.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).heightPercent(100));
-        // The theme's own panel look, as the hub window has it ("panel_bg").
-        root.addClass("panel_bg");
+        // A themed border round the window, the theme's panel look inside it.
+        UIElement frame = HubPopupWindow.framed(root);
 
         UIElement titleBar = new UIElement();
         titleBar.layout(l -> l.flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER)
@@ -142,7 +144,7 @@ public final class HubInfoWindow {
         // so without this the scroll bar and button would come up unstyled. Client-only, so the
         // client's theme is the right one — see RollUi.
         ModularUIWindow window = new ModularUIWindow(
-                ModularUI.of(UI.of(root, RollUi.sheets())),
+                ModularUI.of(UI.of(frame, RollUi.sheets())),
                 title.getString());
         // The whole bar, label included — isOverDragArea walks up from whatever was hit.
         // Moved by its bar only with the windows setting on (Settings → Hub).
@@ -156,11 +158,15 @@ public final class HubInfoWindow {
         // Undecorated: LdLib draws the bar and handles the move itself, which avoids the platform's
         // modal drag loop freezing the game while the window is being moved. It opens in the
         // middle of the game window, like every extra window.
-        int[] at = HubPopupWindow.centre(WIDTH, HEIGHT);
+        // At least the in-hub info panel's size at the game's gui scale: 700x560 desktop pixels alone came out a small
+        // window at a gui scale of 3 or more.
+        int w = HubPopupWindow.fit(WIDTH, GUI_WIDTH, true);
+        int h = HubPopupWindow.fit(HEIGHT, GUI_HEIGHT, false);
+        int[] at = HubPopupWindow.centre(w, h);
         // Resizable from the edges only with the setting on (Settings → Hub). Before open(): LdLib reads it there
         // (it defaults to resizable), so setting it afterwards changed nothing.
         window.setResizable(HubWindowState.get().resizableWindows());
-        if (!window.open(at[0], at[1], WIDTH, HEIGHT, false)) return false;
+        if (!window.open(at[0], at[1], w, h, false)) return false;
 
         // Both only bite on a window that is already up, which is why they follow the open rather
         // than preceding it. Always-on-top is a no-op on a platform that has no such attribute

@@ -6,5 +6,8 @@
     "all": "modern_industrialization:block/bronze_machine_casing_pipe_mct",
     "particle": "modern_industrialization:block/bronze_machine_casing_pipe"
   },
-  "connections": { "type": "match_block", "ignore_missing": true, "block": "modern_industrialization:bronze_machine_casing_pipe" }
+  "connections": [
+    { "type": "match_block", "ignore_missing": true, "block": "modern_industrialization:bronze_machine_casing_pipe" },
+    { "type": "mi_ct:machine_casing", "casings": ["extended_industrialization:bronze_pipe"] }
+  ]
 }
