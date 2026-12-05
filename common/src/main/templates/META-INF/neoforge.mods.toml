@@ -83,7 +83,8 @@ config = "${mod_id}.tesseract.mixins.json"
 [[mixins]]
 config = "${mod_id}.tide.mixins.json"
 
-# Sophisticated Storage: its tier upgrades leave tanks to roll_mod's tank-only upgrades. Soft: skipped without it.
+# Sophisticated Storage: its tier upgrades leave tanks to roll_mod's tank-only upgrades, and storages pasted by Building
+# Gadgets 2 are finished setting up. Soft: skipped without them.
 [[mixins]]
 config = "${mod_id}.sophisticatedstorage.mixins.json"
 
