@@ -532,7 +532,7 @@ final class TasksAdminPanel {
     private static String ownMult(String id) {
         for (DailyTask task : DailyTaskRegistry.scanned()) {
             if (!task.id().equals(id)) continue;
-            return task.scalesWithTeam() ? trim(task.teamMultiplier()) : "1";
+            return com.roll_54.roll_mod.minestar.dailytasks.DailyTaskManager.scales(task) ? trim(task.teamMultiplier()) : "1";
         }
         return "0";
     }

@@ -701,7 +701,8 @@ public final class DailyTaskManager {
      * The scaled requirement. A player on their own — including the only member of their own party
      * — is asked for {@code base} exactly; from two members up the bar is {@code base * (members +
      * 1)}, so a pair sees {@code base * 3} and a party of three {@code base * 4}. A task that
-     * declines to scale (see {@link DailyTask#scalesWithTeam()}) always asks for {@code base}, and
+     * declines to scale (see {@link DailyTask#scalesWithTeam()}, and {@link #scales}: fishing and breeding never do)
+     * always asks for {@code base}, and
      * one with its own {@link DailyTask#teamMultiplier()} compounds instead: {@code base *
      * m^(members - 1)}, rounded up.
      *
@@ -712,11 +713,21 @@ public final class DailyTaskManager {
      */
     public static int requiredAmount(DailyTask task, DailyTaskGroups.TaskGroup group) {
         int members = group.memberCount();
-        if (!task.scalesWithTeam() || members <= 1) return task.baseAmount();
+        if (!scales(task) || members <= 1) return task.baseAmount();
         double m = task.teamMultiplier();
         // The epsilon keeps an exact product like 16 * 1.5 from ceiling up past itself.
         if (m > 0) return (int) Math.ceil(task.baseAmount() * Math.pow(m, members - 1) - 1e-9);
         return task.baseAmount() * (members + 1);
+    }
+
+    /**
+     * Whether a task's requirement grows with the party. Fishing and breeding never do, whatever the task or the
+     * editor says: a fish or a pair of animals takes as long for a party as for one player.
+     */
+    public static boolean scales(DailyTask task) {
+        DailyTaskHook hook = task.hook();
+        if (hook == DailyTaskHook.FISH || hook == DailyTaskHook.BREED) return false;
+        return task.scalesWithTeam();
     }
 
     /* ------------------------------------------------- claiming ----------------------------------------------- */
