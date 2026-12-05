@@ -622,6 +622,15 @@ public final class DailyTasksUI {
                 shownRewards[3] = coinsNow;
 
                 rewards.clearAllChildren();
+                if (task != null && drawn(drawnA, drawnB).isEmpty() && (slotKind != 0 || coinsNow <= 0)) {
+                    // Nothing drawn and no starcoins: the dailies' rewards open with the first quest.
+                    Label none = new Label();
+                    none.setText(Component.translatable("gui.roll_mod.daily_tasks.rewards_locked_short")
+                            .withColor(0xD8D8D8));
+                    none.layout(l -> l.height(REWARD_ICON).paddingTop(1));
+                    none.textStyle(t -> t.textAlignVertical(Vertical.CENTER).fontSize(7).adaptiveWidth(true));
+                    rewards.addChild(none);
+                }
                 if (task != null) {
                     for (TaskReward reward : drawn(drawnA, drawnB)) {
                         rewards.addChild(rewardIcon(reward.icon()));
@@ -672,9 +681,11 @@ public final class DailyTasksUI {
             addLine(lines, task.tooltip(value(required, 0)), ChatFormatting.GRAY);
             addLine(lines, Component.literal(value(progress, 0) + " / " + value(required, 0)),
                     ChatFormatting.DARK_GRAY);
-            addLine(lines, Component.translatable("gui.roll_mod.daily_tasks.rewards",
-                            rewardNames(value(rewardA, -1), value(rewardB, -1),
-                                    value(prime, 0) == 0 ? value(coinAmount, (int) TaskRewardPool.STARCOIN_AMOUNT) : 0)),
+            Component names = rewardNames(value(rewardA, -1), value(rewardB, -1),
+                    value(prime, 0) == 0 ? value(coinAmount, (int) TaskRewardPool.STARCOIN_AMOUNT) : 0);
+            addLine(lines, names.getString().isEmpty()
+                            ? Component.translatable("gui.roll_mod.daily_tasks.rewards_locked")
+                            : Component.translatable("gui.roll_mod.daily_tasks.rewards", names),
                     ChatFormatting.AQUA);
             e.hoverTooltips = new HoverTooltips(lines, null, null, ItemStack.EMPTY);
         });

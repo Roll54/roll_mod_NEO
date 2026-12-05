@@ -40,6 +40,8 @@ public final class HubPopupWindow {
     private static final int TITLE_H = 14;
     private static final int TITLE_FILL = 0x30FFFFFF;
     private static final int PADDING = 8;
+    /** The window's border, as thick as the in-hub popup's frame. */
+    private static final int FRAME = 2;
     /** {@code exclamation_mark.png}, at its own 7x7. */
     private static final int ICON = 7;
     /**
@@ -64,10 +66,15 @@ public final class HubPopupWindow {
         // Whatever in-hub panel is up gives way, as one popup replaces another inside the hub.
         HubSection.closeInHubPanel();
 
+        // The window's edge: the in-hub popup's themed frame, so the desktop window has a border of its own.
+        UIElement frame = new UIElement();
+        frame.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).heightPercent(100).paddingAll(FRAME));
+        frame.style(s -> s.background(HubSection.frameFor(frame)));
         UIElement root = new UIElement();
-        root.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).heightPercent(100));
+        root.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).flexBasis(0).flexGrow(1));
         // The theme's own panel look, as the hub window has it ("panel_bg").
         root.addClass("panel_bg");
+        frame.addChild(root);
 
         UIElement titleBar = new UIElement();
         titleBar.layout(l -> l.flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER)
@@ -100,13 +107,14 @@ public final class HubPopupWindow {
         body.addChild(floating.content);
         root.addChildren(titleBar, body);
 
-        ModularUIWindow window = new ModularUIWindow(ModularUI.of(UI.of(root, RollUi.sheets())),
+        ModularUIWindow window = new ModularUIWindow(ModularUI.of(UI.of(frame, RollUi.sheets())),
                 floating.title.getString());
         // Moved by its bar only with the windows setting on (Settings → Hub).
         if (HubWindowState.get().resizableWindows()) window.setDragArea(titleBar);
         window.setOnCloseRequested(HubPopupWindow::close);
-        int w = Math.max(ModularUIWindow.MIN_WIDTH, Math.round(floating.width() * SCALE));
-        int h = Math.max(ModularUIWindow.MIN_HEIGHT, Math.round(floating.height() * SCALE) + TITLE_H);
+        float scale = SCALE * floating.windowScale();
+        int w = Math.max(ModularUIWindow.MIN_WIDTH, Math.round(floating.width() * scale));
+        int h = Math.max(ModularUIWindow.MIN_HEIGHT, Math.round(floating.height() * scale) + TITLE_H);
         int[] at = centre(w, h);
         // Resizable from the edges only with the setting on (Settings → Hub). Before open(): LdLib reads it there
         // (it defaults to resizable), so setting it afterwards changed nothing.

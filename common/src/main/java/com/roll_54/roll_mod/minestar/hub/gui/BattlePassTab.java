@@ -170,12 +170,20 @@ public final class BattlePassTab {
             returnTo[0] = Float.NaN;
             toMine.setText(Component.translatable("gui.roll_mod.battlepass.jump.current"));
         });
+        // Takes every reached, open reward at once (a choice reward still waits for its pick in its box).
+        Button claimAll = new Button();
+        claimAll.setText(Component.translatable("gui.roll_mod.battlepass.claim_all"));
+        claimAll.layout(l -> l.flexBasis(0).flexGrow(1).heightPercent(100).paddingAll(0));
+        HubSection.centreCaption(claimAll);
+        claimAll.addEventListener(UIEvents.HOVER_TOOLTIPS, e -> e.hoverTooltips = new HoverTooltips(List.of(
+                Component.translatable("gui.roll_mod.battlepass.claim_all.tip")), null, null, ItemStack.EMPTY));
+        claimAll.setOnClick(e -> PacketDistributor.sendToServer(new BattlePassPackets.Act("claimAll", new CompoundTag())));
         UIElement jumps = new UIElement();
-        // The two share the whole space under the track, half each; 2px clear of its edges for the bevelled faces.
+        // The three share the whole space under the track, a third each; 2px clear of its edges for the bevelled faces.
         jumps.layout(l -> l.flexDirection(FlexDirection.ROW).widthPercent(100).flexBasis(0).flexGrow(1)
                 .minHeight(20).gapColumn(4).paddingAll(2));
         jumps.setOverflowVisible(true);
-        jumps.addChildren(toFirst, toMine);
+        jumps.addChildren(toFirst, claimAll, toMine);
 
         UIElement pass = new UIElement();
         pass.layout(l -> l.flexDirection(FlexDirection.COLUMN).widthPercent(100).flexBasis(0).flexGrow(1).gapRow(3));

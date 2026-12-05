@@ -336,7 +336,7 @@ public final class PlayerInteractionsTab {
                         content.addChild(line);
                     }
                     content.layout(l -> l.gapRow(4));
-                }).windowed();
+                }).windowed().windowScale(2.5f);
         configure.setOnClick(e -> {
             if (selected[0] == null) return;
             configureWindow.open();

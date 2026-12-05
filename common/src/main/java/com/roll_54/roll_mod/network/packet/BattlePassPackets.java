@@ -36,6 +36,7 @@ public final class BattlePassPackets {
                     }
                     case "claim" -> BattlePassService.claim(player, payload.args.getBoolean("prime"),
                             payload.args.getInt("level"), payload.args.contains("pick") ? payload.args.getInt("pick") : -1);
+                    case "claimAll" -> BattlePassService.claimAll(player);
                     case "admin/get" -> BattlePassService.sendAdmin(player);
                     case "daily/get" -> com.roll_54.roll_mod.minestar.dailytasks.DailyRewardConfig.sync(player);
                     case "daily/set" -> com.roll_54.roll_mod.minestar.dailytasks.DailyRewardConfig.applyAdmin(player, payload.args);

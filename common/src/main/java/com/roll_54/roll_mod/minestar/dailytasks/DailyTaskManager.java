@@ -224,7 +224,9 @@ public final class DailyTaskManager {
         Random rng = new Random(seedFor(server, group.id(), currentPeriodDay())
                 + index * REWARD_SALT);
         DailyRewardConfig.get(); // the server's own pool file, loaded (and applied) the first time
-        return TaskRewardPool.draw(rng, TaskRewardPool.NUM_PER_TASK, stage(server, group));
+        int stage = stage(server, group);
+        if (stage < 0) return List.of(); // the first quest not done yet: the dailies pay nothing
+        return TaskRewardPool.draw(rng, TaskRewardPool.NUM_PER_TASK, stage);
     }
 
     /** What a claimed base-board task pays {@code player} in starcoins now: the table at their group's quest stage. */
@@ -232,15 +234,16 @@ public final class DailyTaskManager {
         MinecraftServer server = player.getServer();
         if (server == null) return TaskRewardPool.STARCOIN_AMOUNT;
         DailyRewardConfig.get(); // the server's own file, loaded (and applied) the first time
-        return DailyRewardConfig.starcoinsAt(stage(server, DailyTaskGroups.of(player)));
+        int stage = stage(server, DailyTaskGroups.of(player));
+        return stage < 0 ? 0 : DailyRewardConfig.starcoinsAt(stage);
     }
 
     /**
-     * How far into the quest book the group is (0 = stone age, 1 = bronze … 7 = IV): the furthest of its online
-     * members, by the battle pass's block quests. Scales the ingots a task pays.
+     * How far into the quest book the group is (-1 = the first quest not done, so nothing is paid; 0 = the start,
+     * 1 = bronze … 7 = IV): the furthest of its online members, by the stage table's quests. Scales what a task pays.
      */
-    private static int stage(MinecraftServer server, DailyTaskGroups.TaskGroup group) {
-        int best = 0;
+    public static int stage(MinecraftServer server, DailyTaskGroups.TaskGroup group) {
+        int best = -1;
         for (UUID member : group.members()) {
             ServerPlayer p = server.getPlayerList().getPlayer(member);
             if (p != null) best = Math.max(best, com.roll_54.roll_mod.minestar.battlepass.BattlePassService.stage(p));
@@ -749,7 +752,8 @@ public final class DailyTaskManager {
         // Starcoins come from the base board only: an earned extra slot or the Prime slot pays its draw, not money.
         // How many: the daily rewards' starcoin table at the group's quest stage.
         if (index != gs.primeIndex() && gs.bonusIndex(index) < 0) {
-            long coins = DailyRewardConfig.starcoinsAt(stage(server, group));
+            int stage = stage(server, group);
+            long coins = stage < 0 ? 0 : DailyRewardConfig.starcoinsAt(stage);
             if (coins > 0) TaskRewardPool.starcoins(coins).grant(player);
         }
         return ClaimResult.OK;
@@ -769,7 +773,9 @@ public final class DailyTaskManager {
         if (gs == null) return ClaimResult.UNAVAILABLE;
 
         // What the drawn bonus pays at the group's quest stage.
-        DailyReward reward = DailyRewardRegistry.byId(DailyRewardConfig.bonusAt(gs.rewardId, stage(server, bonusGroup)));
+        int stage = stage(server, bonusGroup);
+        if (stage < 0) return ClaimResult.UNAVAILABLE; // the first quest not done yet
+        DailyReward reward = DailyRewardRegistry.byId(DailyRewardConfig.bonusAt(gs.rewardId, stage));
         if (reward == null) return ClaimResult.UNAVAILABLE;
 
         if (gs.completedCount() < gs.baseCount()) return ClaimResult.NOT_COMPLETED;
@@ -805,6 +811,7 @@ public final class DailyTaskManager {
         }
         if (gs.completedCount() >= gs.baseCount() && gs.baseCount() > 0
                 && DailyRewardRegistry.byId(gs.rewardId) != null
+                && stage(server, DailyTaskGroups.of(player)) >= 0
                 && !gs.rewardClaimedBy.contains(player.getUUID())) {
             count++;
         }
@@ -864,7 +871,9 @@ public final class DailyTaskManager {
         DailyTasksState.GroupState gs = current(server, state, viewGroup);
         if (gs == null) return null;
 
-        DailyReward reward = DailyRewardRegistry.byId(DailyRewardConfig.bonusAt(gs.rewardId, stage(server, viewGroup)));
+        int stage = stage(server, viewGroup);
+        if (stage < 0) return null; // the first quest not done yet
+        DailyReward reward = DailyRewardRegistry.byId(DailyRewardConfig.bonusAt(gs.rewardId, stage));
         if (reward == null) return null;
 
         return new BonusView(reward, gs.completedCount(), gs.baseCount(),

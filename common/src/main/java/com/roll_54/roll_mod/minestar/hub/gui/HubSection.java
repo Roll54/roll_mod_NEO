@@ -378,6 +378,19 @@ public final class HubSection {
             return this;
         }
 
+        /** How much larger than usual it opens as a desktop window ({@link #windowed}); 1 by default. */
+        private float windowScale = 1f;
+
+        /** Opens the desktop window {@code scale} times its usual size, for a popup whose body needs the room. */
+        public Floating windowScale(float scale) {
+            windowScale = scale;
+            return this;
+        }
+
+        float windowScale() {
+            return windowScale;
+        }
+
         /**
          * No Close button, in the panel or on the window: for a body with a Cancel of its own,
          * which does the same thing.

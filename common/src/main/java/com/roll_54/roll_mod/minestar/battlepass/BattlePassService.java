@@ -374,17 +374,19 @@ public final class BattlePassService {
 
     /** The furthest quest stage {@code player} has opened in a row: 0 before the bronze quest, up to 7 (IV). */
     public static int stage(ServerPlayer player) {
-        // Read from the stage table itself (bottom up), not from the pass's blocks: the blocks are one stage ahead
-        // of the ingots now (block 1 opens with the bottom stage), and the ingots keep following the quests.
+        // Read from the stage table itself (bottom up), not from the pass's blocks. The bottom quest opens the dailies'
+        // first rewards (stage 0, "the start"), the next one bronze and so on: before the bottom quest a daily pays
+        // nothing ({@code -1}). With no stage table set, nothing is locked.
         List<com.roll_54.roll_mod.minestar.leaderboard.LeaderboardChapters.Stage> stages =
                 com.roll_54.roll_mod.minestar.leaderboard.LeaderboardChapters.configured();
-        int stage = 0;
-        for (int i = 1; i <= Math.min(stages.size(), BattlePassConfig.BLOCKS - 1); i++) {
+        if (stages.isEmpty()) return 0;
+        int done = 0;
+        for (int i = 1; i <= Math.min(stages.size(), BattlePassConfig.BLOCKS); i++) {
             long quest = stages.get(stages.size() - i).chapter();
             if (quest != 0 && !QuestGate.isCompleted(player, quest)) break;
-            stage = i;
+            done = i;
         }
-        return stage;
+        return done - 1;
     }
 
     private static boolean blockOpen(ServerPlayer player, int block) {
@@ -401,6 +403,36 @@ public final class BattlePassService {
      * As above; {@code pick} is which option of a choice reward the player took ({@code -1} for a reward that is not a
      * choice — a choice claimed without a valid pick is refused, so nothing is taken).
      */
+    /**
+     * Claims every level the player has reached, on the free track and (with Prime) the Prime one, that is open and not
+     * yet taken. A choice reward is left for the player to pick from its box; a gated block is skipped quietly.
+     */
+    public static void claimAll(ServerPlayer player) {
+        BattlePassConfig config = BattlePassConfig.get();
+        BattlePassState state = BattlePassState.get(player.server);
+        BattlePassState.Player data = state.player(player.getUUID());
+        boolean any = false;
+        for (boolean prime : new boolean[]{false, true}) {
+            if (prime && !TeleportService.isPrime(player)) continue;
+            int max = prime ? BattlePassConfig.PRIME_LEVELS : BattlePassConfig.FREE_LEVELS;
+            int reached = Math.min(max, prime ? primeLevel(data.points) : freeLevel(data.points));
+            List<String> track = prime ? config.prime : config.free;
+            for (int level = 1; level <= reached && level <= track.size(); level++) {
+                if (prime ? data.primeClaimed(level) : data.freeClaimed(level)) continue;
+                int block = (level - 1) / (prime ? BattlePassConfig.PRIME_PER_BLOCK : BattlePassConfig.FREE_PER_BLOCK);
+                if (!blockOpen(player, block)) continue;
+                String spec = track.get(level - 1);
+                if (BattlePassReward.kind(spec) == BattlePassReward.Kind.CHOICE) continue;
+                if (prime) data.claimPrime(level);
+                else data.claimFree(level);
+                grant(player, spec);
+                any = true;
+            }
+        }
+        if (any) state.setDirty();
+        sync(player);
+    }
+
     public static void claim(ServerPlayer player, boolean prime, int level, int pick) {
         BattlePassConfig config = BattlePassConfig.get();
         BattlePassState state = BattlePassState.get(player.server);
