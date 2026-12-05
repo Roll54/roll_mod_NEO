@@ -128,6 +128,13 @@ public record TreeIngredient(List<ItemStack> stacks, long amount) {
         return true;
     }
 
+    /** What {@link #sameAs} compares, as a map key: the alternatives' items or fluids, in order. */
+    public List<Object> signature() {
+        List<Object> out = new ArrayList<>(stacks.size());
+        for (ItemStack stack : stacks) out.add(key(stack));
+        return out;
+    }
+
     /** Whether this could be {@code other} (they share an alternative). */
     public boolean mentions(TreeIngredient other) {
         for (ItemStack a : stacks) {

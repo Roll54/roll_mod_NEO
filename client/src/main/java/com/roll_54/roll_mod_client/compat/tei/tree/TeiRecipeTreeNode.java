@@ -35,6 +35,8 @@ final class TeiRecipeTreeNode {
     final boolean craftable;
 
     int x, y, width;
+    /** The subtree's left edge and how far down it reaches, in tree space: what is drawn can skip what is not seen. */
+    int left, bottom;
 
     TeiRecipeTreeNode(TreeIngredient ingredient, long amount, @Nullable Step step, List<TeiRecipeTreeNode> children,
                       boolean cycle, boolean craftable) {
@@ -50,31 +52,39 @@ final class TeiRecipeTreeNode {
         return step instanceof RecipeStep r ? r.display() : null;
     }
 
-    /** Lays the subtree out with its left edge at {@code left}; returns its width. */
+    /** Lays the subtree out with its left edge at {@code left}; returns its width. Widths are worked out once. */
     int layout(int left, int top) {
-        int childrenWidth = 0;
-        for (TeiRecipeTreeNode child : children) {
-            childrenWidth += child.measure();
-        }
-        childrenWidth += Math.max(0, children.size() - 1) * GAP;
-        width = Math.max(SIZE, childrenWidth);
-        x = left + (width - SIZE) / 2;
-        y = top;
-
-        int childLeft = left + (width - childrenWidth) / 2;
-        for (TeiRecipeTreeNode child : children) {
-            childLeft += child.layout(childLeft, top + LEVEL) + GAP;
-        }
+        measure();
+        place(left, top);
         return width;
     }
 
+    /** Sets {@link #width} on every node of the subtree, bottom up, each node once. */
     private int measure() {
         int childrenWidth = 0;
         for (TeiRecipeTreeNode child : children) {
             childrenWidth += child.measure();
         }
         childrenWidth += Math.max(0, children.size() - 1) * GAP;
-        return Math.max(SIZE, childrenWidth);
+        width = Math.max(SIZE, childrenWidth);
+        return width;
+    }
+
+    /** Positions the subtree from the widths {@link #measure} left; returns how far down it reaches. */
+    private int place(int left, int top) {
+        this.left = left;
+        x = left + (width - SIZE) / 2;
+        y = top;
+        int childrenWidth = Math.max(0, children.size() - 1) * GAP;
+        for (TeiRecipeTreeNode child : children) childrenWidth += child.width;
+        int childLeft = left + (width - childrenWidth) / 2;
+        int reach = top + LEVEL;
+        for (TeiRecipeTreeNode child : children) {
+            reach = Math.max(reach, child.place(childLeft, top + LEVEL));
+            childLeft += child.width + GAP;
+        }
+        bottom = reach;
+        return reach;
     }
 
     boolean contains(double treeX, double treeY) {

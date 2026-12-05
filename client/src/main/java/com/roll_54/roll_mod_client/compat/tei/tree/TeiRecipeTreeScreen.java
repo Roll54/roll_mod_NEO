@@ -72,7 +72,23 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
 
     // Kept between openings of the screen.
     private static @Nullable TreeIngredient root;
-    private static final List<Resolution> RESOLUTIONS = new ArrayList<>();
+    /** The steps picked, by the ingredient's {@link TreeIngredient#signature}: one lookup per node, not a scan. */
+    private static final Map<List<Object>, Resolution> RESOLUTIONS = new java.util.LinkedHashMap<>();
+    /** TEI's recipes per stack looked up, for as long as the screen is open (cleared on {@link #open}). */
+    private static final Map<StackKey, List<TeiDisplay>> RECIPES = new java.util.HashMap<>();
+
+    /** A stack as a map key: same item, same data. */
+    private record StackKey(ItemStack stack) {
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof StackKey k && ItemStack.isSameItemSameComponents(stack, k.stack);
+        }
+
+        @Override
+        public int hashCode() {
+            return ItemStack.hashItemAndComponents(stack);
+        }
+    }
     /** A display's inputs / outputs as tree ingredients (reading fluid slots asks the display, so keep them). */
     private static final Map<TeiDisplay, List<TreeIngredient>> INPUTS = new WeakHashMap<>();
     private static final Map<TeiDisplay, List<TreeIngredient>> OUTPUTS = new WeakHashMap<>();
@@ -87,6 +103,12 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
     private double panX, panY;
     private float zoom = 1.0F;
     private boolean panning;
+    /** The part of the tree in the box this frame, in tree space (with a slot's margin). */
+    private double viewLeft, viewTop, viewRight, viewBottom;
+    /** What the price field's hint was last worked out for. */
+    private @Nullable TreeIngredient hintRoot;
+    private @Nullable Object hintItems, hintFluids;
+    private double hintMinimum = Double.NaN;
     private @Nullable Component status;
     private long statusUntil;
 
@@ -96,6 +118,8 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
         // Just the item: prices go by item id, and the held stack's own data (names, tags) would make it
         // match none of the recipes TEI lists for it.
         if (!held.isEmpty()) root = TreeIngredient.of(new ItemStack(held.getItem()), 1);
+        // TEI may have reloaded its recipes since the last time.
+        RECIPES.clear();
         mc.setScreen(new TeiRecipeTreeScreen(mc.player.getInventory()));
     }
 
@@ -134,6 +158,8 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
         priceBox.setFilter(s -> s.isEmpty() || s.equals("-") || s.chars().allMatch(Character::isDigit));
         priceBox.setTooltip(Tooltip.create(Component.translatable("gui.roll_mod.recipe_tree.price.tooltip")));
         addRenderableWidget(priceBox);
+        // A new field: its hint is worked out again on the next frame.
+        hintMinimum = Double.NaN;
         rebuild();
     }
 
@@ -150,8 +176,8 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
     }
 
     private void resolve(TreeIngredient ingredient, Step step) {
-        RESOLUTIONS.removeIf(r -> r.ingredient().sameAs(ingredient));
-        RESOLUTIONS.add(new Resolution(ingredient, step));
+        RESOLUTIONS.remove(ingredient.signature());
+        RESOLUTIONS.put(ingredient.signature(), new Resolution(ingredient, step));
         rebuild();
     }
 
@@ -171,7 +197,7 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
 
     /** Removes the step picked for {@code ingredient}, leaving it a base resource. */
     void unpick(TreeIngredient ingredient) {
-        RESOLUTIONS.removeIf(r -> r.ingredient().sameAs(ingredient));
+        RESOLUTIONS.remove(ingredient.signature());
         rebuild();
     }
 
@@ -325,7 +351,7 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
      */
     private void autoResolveAll() {
         if (root == null) return;
-        List<TreeIngredient> tried = new ArrayList<>();
+        java.util.Set<List<Object>> tried = new java.util.HashSet<>();
         int picked = 0;
         for (int pass = 0; pass < AUTO_PASSES; pass++) {
             List<Open> open = new ArrayList<>();
@@ -333,8 +359,7 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
             boolean progress = false;
             for (Open node : open) {
                 if (resolution(node.ingredient()) != null) continue; // picked earlier in this pass
-                if (tried.stream().anyMatch(t -> t.sameAs(node.ingredient()))) continue;
-                tried.add(node.ingredient());
+                if (!tried.add(node.ingredient().signature())) continue;
                 Step step;
                 if (!node.ingredient().single()) {
                     step = new NarrowStep(heldOrFirst(node.ingredient()));
@@ -343,7 +368,7 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
                     step = recipe == null ? null : new RecipeStep(recipe);
                 }
                 if (step == null) continue;
-                RESOLUTIONS.add(new Resolution(node.ingredient(), step));
+                RESOLUTIONS.put(node.ingredient().signature(), new Resolution(node.ingredient(), step));
                 picked++;
                 progress = true;
             }
@@ -414,11 +439,14 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
     /** TEI's recipes making the stack (a fluid's are indexed on its bucket). */
     private static List<TeiDisplay> recipesFor(TreeIngredient ingredient) {
         if (ingredient.isEmpty()) return List.of();
-        try {
-            return IndexManager.get().recipesFor(TreeIngredient.lookupStack(ingredient.first()));
-        } catch (Throwable t) {
-            return List.of();
-        }
+        ItemStack lookup = TreeIngredient.lookupStack(ingredient.first());
+        return RECIPES.computeIfAbsent(new StackKey(lookup.copyWithCount(1)), k -> {
+            try {
+                return java.util.Collections.unmodifiableList(new ArrayList<>(IndexManager.get().recipesFor(k.stack())));
+            } catch (Throwable t) {
+                return List.of();
+            }
+        });
     }
 
     private void rebuild() {
@@ -453,10 +481,8 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
     }
 
     private static @Nullable Step resolution(TreeIngredient ingredient) {
-        for (Resolution r : RESOLUTIONS) {
-            if (r.ingredient().sameAs(ingredient)) return r.step();
-        }
-        return null;
+        Resolution r = RESOLUTIONS.get(ingredient.signature());
+        return r == null ? null : r.step();
     }
 
     /** How much of {@code ingredient} one run of the recipe makes (0 when it makes none). */
@@ -621,12 +647,19 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if (priceBox != null) {
-            priceBox.visible = root != null && root.priceKey() != null;
-            // The server's current minimal price as the field's hint, read every frame, so a save shows up
-            // as soon as the rebuilt table reaches the client.
-            Component price = rootPrice();
-            priceBox.setHint((price != null ? price : Component.translatable("gui.roll_mod.recipe_tree.price"))
-                    .copy().withStyle(ChatFormatting.DARK_GRAY));
+            // The server's current minimal price as the field's hint, so a save shows up as soon as the rebuilt table
+            // reaches the client: worked out again only when the root or the client's price table has changed.
+            if (hintRoot != root || hintItems != ClientMinPrices.ITEMS || hintFluids != ClientMinPrices.FLUIDS
+                    || hintMinimum != ClientMinPrices.MINIMUM) {
+                hintRoot = root;
+                hintItems = ClientMinPrices.ITEMS;
+                hintFluids = ClientMinPrices.FLUIDS;
+                hintMinimum = ClientMinPrices.MINIMUM;
+                priceBox.visible = root != null && root.priceKey() != null;
+                Component price = rootPrice();
+                priceBox.setHint((price != null ? price : Component.translatable("gui.roll_mod.recipe_tree.price"))
+                        .copy().withStyle(ChatFormatting.DARK_GRAY));
+            }
         }
         super.render(g, mouseX, mouseY, partialTick);
 
@@ -640,6 +673,11 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
             g.pose().pushPose();
             g.pose().translate(areaLeft() + panX, areaTop() + panY, 0);
             g.pose().scale(zoom, zoom, 1);
+            // What of the tree is in the box, in tree space: nodes outside it are not drawn at all.
+            viewLeft = toTreeX(areaLeft()) - TeiRecipeTreeNode.SIZE;
+            viewTop = toTreeY(areaTop()) - TeiRecipeTreeNode.SIZE;
+            viewRight = toTreeX(areaRight()) + TeiRecipeTreeNode.SIZE;
+            viewBottom = toTreeY(areaBottom()) + TeiRecipeTreeNode.SIZE;
             drawNode(g, tree);
             g.pose().popPose();
             g.disableScissor();
@@ -654,6 +692,29 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
     }
 
     private void drawNode(GuiGraphics g, TeiRecipeTreeNode node) {
+        // A subtree wholly outside the box: neither it nor its lines show.
+        if (node.left > viewRight || node.left + node.width < viewLeft || node.y > viewBottom || node.bottom < viewTop) {
+            return;
+        }
+        if (node.x + TeiRecipeTreeNode.SIZE >= viewLeft && node.x <= viewRight
+                && node.y + TeiRecipeTreeNode.LEVEL >= viewTop && node.y <= viewBottom) {
+            drawSlot(g, node);
+        }
+        if (node.step == null || node.children.isEmpty()) return;
+        int cx = node.x + 9;
+        int barY = node.y + 35;
+        TeiRecipeTreeNode first = node.children.get(0);
+        TeiRecipeTreeNode last = node.children.get(node.children.size() - 1);
+        g.fill(cx, node.recipe() != null ? node.y + 31 : node.y + 18, cx + 1, barY, LINE);
+        g.fill(Math.min(first.x + 9, cx), barY, Math.max(last.x + 9, cx) + 1, barY + 1, LINE);
+        for (TeiRecipeTreeNode child : node.children) {
+            g.fill(child.x + 9, barY, child.x + 10, child.y, LINE);
+            drawNode(g, child);
+        }
+    }
+
+    /** One node's slot, item, amount and the recipe's category icon under it. */
+    private void drawSlot(GuiGraphics g, TeiRecipeTreeNode node) {
         int border = node.cycle ? CYCLE : node.step == null && node.craftable ? CRAFTABLE : 0;
         if (border != 0) g.fill(node.x - 1, node.y - 1, node.x + 19, node.y + 19, border);
         recess(g, node.x, node.y, node.x + 18, node.y + 18, SLOT);
@@ -672,17 +733,6 @@ public class TeiRecipeTreeScreen extends AbstractContainerScreen<TeiRecipeTreeSc
             } catch (Throwable ignored) {
             }
             g.pose().popPose();
-        }
-
-        if (node.children.isEmpty()) return;
-        int barY = node.y + 35;
-        TeiRecipeTreeNode first = node.children.get(0);
-        TeiRecipeTreeNode last = node.children.get(node.children.size() - 1);
-        g.fill(cx, recipe != null ? node.y + 31 : node.y + 18, cx + 1, barY, LINE);
-        g.fill(Math.min(first.x + 9, cx), barY, Math.max(last.x + 9, cx) + 1, barY + 1, LINE);
-        for (TeiRecipeTreeNode child : node.children) {
-            g.fill(child.x + 9, barY, child.x + 10, child.y, LINE);
-            drawNode(g, child);
         }
     }
 
