@@ -371,6 +371,8 @@ public final class DailyTasksUI {
         footer.addChildren(collect, hint, strip);
 
         int[] shownReward = {Integer.MIN_VALUE};
+        // The reward drawn last time: an edit can change what the bonus pays while it keeps its index.
+        Object[] shownBonus = {null};
         panel.addEventListener(UIEvents.TICK, e -> {
             DailyReward reward = DailyRewardRegistry.byIndex(value(rewardIndex, -1));
             int done = value(completed, 0);
@@ -379,8 +381,9 @@ public final class DailyTasksUI {
             int goal = value(total, DailyTaskQuota.DEFAULT);
 
             // The reward only changes at the daily roll, so only rebuild the textures when it does.
-            if (shownReward[0] != value(rewardIndex, -1)) {
+            if (shownReward[0] != value(rewardIndex, -1) || shownBonus[0] != reward) {
                 shownReward[0] = value(rewardIndex, -1);
+                shownBonus[0] = reward;
                 icon.style(s -> s.background(reward == null ? null : reward.icon().texture()));
 
                 strip.clearAllChildren();
@@ -574,6 +577,9 @@ public final class DailyTasksUI {
 
         int[] shownTask = {Integer.MIN_VALUE};
         int[] shownRewards = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        // The pool the strip was drawn from: an edit in the Moderation tab can change a reward's amount while it keeps
+        // its index, and the strip must then be drawn again too.
+        Object[] shownPool = {null};
         boolean[] shownPresent = {true};
         row.addEventListener(UIEvents.TICK, e -> {
             DailyTask task = DailyTaskRegistry.byIndex(value(taskIndex, -1));
@@ -614,8 +620,10 @@ public final class DailyTasksUI {
             int drawnB = value(rewardB, -1);
             int slotKind = value(prime, 0);
             int coinsNow = value(coinAmount, (int) TaskRewardPool.STARCOIN_AMOUNT);
+            List<TaskReward> poolNow = TaskRewardPool.all();
             if (shownRewards[0] != drawnA || shownRewards[1] != drawnB || shownRewards[2] != slotKind
-                    || shownRewards[3] != coinsNow) {
+                    || shownRewards[3] != coinsNow || shownPool[0] != poolNow) {
+                shownPool[0] = poolNow;
                 shownRewards[0] = drawnA;
                 shownRewards[1] = drawnB;
                 shownRewards[2] = slotKind;
