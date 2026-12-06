@@ -51,6 +51,10 @@ public class RollBlockTagDatagen extends BlockTagsProvider {
                 BlockRegistry.GRINDING_WHEELS.get());
         needsStoneTag.add(BlockRegistry.HYDROPONIC_GARDEN_BED.get());
 
+        // Module installation table: an iron pickaxe or better.
+        pickaxeTag.add(BlockRegistry.MODULE_INSTALLATION_TABLE.get());
+        tag(BlockTags.NEEDS_IRON_TOOL).add(BlockRegistry.MODULE_INSTALLATION_TABLE.get());
+
         // Meteorite metal block: an iron pickaxe or better, a beacon base, and c:storage_blocks.
         pickaxeTag.add(BlockRegistry.METEORITE_METAL_BLOCK.get());
         tag(BlockTags.NEEDS_IRON_TOOL).add(BlockRegistry.METEORITE_METAL_BLOCK.get());

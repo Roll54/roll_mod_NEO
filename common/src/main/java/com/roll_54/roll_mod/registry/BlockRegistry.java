@@ -183,6 +183,8 @@ public class BlockRegistry {
             () -> new ModuleInstallationTableBlock(BlockBehaviour.Properties.of()
                     .strength(2.5F)
                     .sound(SoundType.METAL)
+                    // Drops only to an iron pickaxe or better (mineable/pickaxe + needs_iron_tool in RollBlockTagDatagen).
+                    .requiresCorrectToolForDrops()
                     .noOcclusion()));
 
     public static final DeferredBlock<Block> GRINDING_WHEELS = BLOCKS.register(
