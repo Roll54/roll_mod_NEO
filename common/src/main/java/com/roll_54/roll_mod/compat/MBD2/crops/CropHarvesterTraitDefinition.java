@@ -264,7 +264,7 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
         bindSetting(ui, SETTING_FEED_NUTRIENTS, harvester::isFeedNutrients, harvester::setFeedNutrients);
         bindSetting(ui, SETTING_APPLY_MUTAGEN, harvester::isApplyMutagen, harvester::setApplyMutagen);
         bindSetting(ui, SETTING_AUTO_EXTRACT, harvester::isAutoExtract, harvester::setAutoExtract);
-        bindIoButton(ui, BUTTON_AUTO_EXTRACT, SETTING_AUTO_EXTRACT, false);
+        bindIoButton(ui, BUTTON_AUTO_EXTRACT, SETTING_AUTO_EXTRACT);
         bindSettingsToggle(ui);
     }
 
@@ -278,39 +278,36 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
      * attached while building the template is silently dropped, which looks exactly like a dead
      * button with nothing in the log. Everything behavioural must be re-attached by id on the live UI.
      */
-    /** MI's item auto-extract button sprites: off, and lit. */
     private static final net.minecraft.resources.ResourceLocation MI_SLOT_ATLAS = net.minecraft.resources.ResourceLocation
             .fromNamespaceAndPath("modern_industrialization", "textures/gui/container/slot_atlas.png");
+    /** The arrow square of MI's orange auto-extract button, its 14px without the button's own grey frame. */
+    public static final int IO_ICON = 14;
 
-    /** MI's 20x20 item-extract button for {@code on}; turned round (arrow pointing in) for the pull-in one. */
-    public static com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture ioButtonTexture(boolean on, boolean inward) {
-        var texture = com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture.of(MI_SLOT_ATLAS).setSprite(0, on ? 38 : 18, 20, 20);
-        if (inward) texture.rotate(180);
-        return texture;
+    /** MI's orange auto-extract arrow: the plain one while off, the lit one while on. */
+    public static com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture ioIcon(boolean on) {
+        return com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture.of(MI_SLOT_ATLAS).setSprite(23, on ? 41 : 21, IO_ICON, IO_ICON);
     }
 
     /**
-     * An MI-style button flipping its setting's hidden switch (which carries the sync to the server), drawn lit while
-     * the setting is on. The click is attached here, on the live UI, since the template loses listeners.
+     * The title bar's auto-extract button: a button in the screen's theme with MI's orange arrow on it, lit while the
+     * setting is on. It flips its setting's hidden switch (which carries the sync to the server). Attached here, on
+     * the live UI, since the template loses listeners.
      */
-    private void bindIoButton(UI ui, String button, String setting, boolean inward) {
+    private void bindIoButton(UI ui, String button, String setting) {
         Switch toggle = ui.selectId(settingId(setting), Switch.class).findFirst().orElse(null);
         if (toggle == null) return;
         ui.selectId(settingId(button), Button.class).forEach(b -> {
-            boolean[] shown = {!Boolean.TRUE.equals(toggle.getValue())};
-            Runnable refresh = () -> {
-                boolean on = Boolean.TRUE.equals(toggle.getValue());
-                if (shown[0] == on) return;
-                shown[0] = on;
-                var texture = ioButtonTexture(on, inward);
-                b.buttonStyle(style -> style.baseTexture(texture).hoverTexture(texture).pressedTexture(texture));
-            };
-            refresh.run();
-            b.setOnClick(e -> {
-                toggle.setOn(!Boolean.TRUE.equals(toggle.getValue()), true);
-                refresh.run();
-            });
-            b.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK, e -> refresh.run());
+            UIElement mark = new UIElement();
+            // Centred in the 20px button, on whole pixels.
+            int offset = (20 - IO_ICON) / 2;
+            mark.layout(l -> l.positionType(YogaPositionType.ABSOLUTE).left(offset).top(offset).width(IO_ICON).height(IO_ICON));
+            var off = ioIcon(false);
+            var on = ioIcon(true);
+            mark.style(style -> style.background(com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.dynamic(
+                    () -> Boolean.TRUE.equals(toggle.getValue()) ? on : off)));
+            mark.setAllowHitTest(false);
+            b.addChild(mark);
+            b.setOnClick(e -> toggle.setOn(!Boolean.TRUE.equals(toggle.getValue()), true));
             String key = "gui.roll_mod.crop_manager." + setting;
             b.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.HOVER_TOOLTIPS, e ->
                     e.hoverTooltips = new com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips(java.util.List.of(

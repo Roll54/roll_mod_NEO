@@ -229,9 +229,7 @@ public final class CropManagerUI {
         Button button = new Button();
         button.setId(harvester.settingId(id));
         button.noText();
-        var texture = CropHarvesterTraitDefinition.ioButtonTexture(false,
-                CropHarvesterTraitDefinition.BUTTON_AUTO_INSERT.equals(id));
-        button.buttonStyle(style -> style.baseTexture(texture).hoverTexture(texture).pressedTexture(texture));
+        // Left to the screen's theme (no texture of its own); MI's arrow goes on it when the screen opens.
         return VendorUIHelper.abs(button, x, 3, IO_BUTTON, IO_BUTTON);
     }
 
