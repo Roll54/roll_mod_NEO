@@ -56,10 +56,15 @@ public final class CropManagerWrenchOverlay {
         poseStack.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
         Matrix4f matrix = poseStack.last().pose();
 
-        // The zone under the cursor, green.
+        // As MI: every zone of the face tinted, blue, the one under the cursor green, at 0.3 alpha.
         VertexConsumer quads = event.getMultiBufferSource().getBuffer(RenderType.debugQuads());
-        float u0 = (float) zones[iu], u1 = (float) zones[iu + 1], v0 = (float) zones[iv], v1 = (float) zones[iv + 1];
-        quad(matrix, quads, face, u0, v0, u1, v1);
+        for (int a = 0; a < zones.length - 1; a++) {
+            for (int b = 0; b < zones.length - 1; b++) {
+                boolean hovered = a == iu && b == iv;
+                quad(matrix, quads, face, (float) zones[a], (float) zones[b], (float) zones[a + 1], (float) zones[b + 1],
+                        hovered);
+            }
+        }
 
         // The zone lines.
         VertexConsumer lines = event.getMultiBufferSource().getBuffer(RenderType.lines());
@@ -95,14 +100,12 @@ public final class CropManagerWrenchOverlay {
         };
     }
 
-    private static void quad(Matrix4f matrix, VertexConsumer consumer, Direction face, float u0, float v0, float u1, float v1) {
+    /** One zone, once: the debug quads are drawn from both sides, so a second winding would double the tint. */
+    private static void quad(Matrix4f matrix, VertexConsumer consumer, Direction face, float u0, float v0, float u1, float v1,
+                             boolean hovered) {
         float[][] corners = {point(face, u0, v0), point(face, u0, v1), point(face, u1, v1), point(face, u1, v0)};
-        // Both windings, so the zone shows whichever way the face is turned.
-        for (int[] order : new int[][]{{0, 1, 2, 3}, {3, 2, 1, 0}}) {
-            for (int i : order) {
-                float[] c = corners[i];
-                consumer.addVertex(matrix, c[0], c[1], c[2]).setColor(0.3f, 1f, 0.3f, 0.5f);
-            }
+        for (float[] c : corners) {
+            consumer.addVertex(matrix, c[0], c[1], c[2]).setColor(0f, hovered ? 1f : 0f, hovered ? 0f : 1f, 0.3f);
         }
     }
 
