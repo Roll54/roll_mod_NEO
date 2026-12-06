@@ -297,16 +297,12 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
         Switch toggle = ui.selectId(settingId(setting), Switch.class).findFirst().orElse(null);
         if (toggle == null) return;
         ui.selectId(settingId(button), Button.class).forEach(b -> {
-            UIElement mark = new UIElement();
-            // Centred in the 20px button, on whole pixels.
-            int offset = (20 - IO_ICON) / 2;
-            mark.layout(l -> l.positionType(YogaPositionType.ABSOLUTE).left(offset).top(offset).width(IO_ICON).height(IO_ICON));
-            var off = ioIcon(false);
-            var on = ioIcon(true);
-            mark.style(style -> style.background(com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.dynamic(
-                    () -> Boolean.TRUE.equals(toggle.getValue()) ? on : off)));
-            mark.setAllowHitTest(false);
-            b.addChild(mark);
+            // MI's own button, square, in the colours the theme gives MI's (MiButtonArt), lit while on — not the
+            // theme's rounded button.
+            com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture art = com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.dynamic(() ->
+                    com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture.of(
+                            com.roll_54.roll_mod.compat.MBD2.machine.MiButtonArt.extract(Boolean.TRUE.equals(toggle.getValue()))));
+            b.buttonStyle(style -> style.baseTexture(art).hoverTexture(art).pressedTexture(art));
             b.setOnClick(e -> toggle.setOn(!Boolean.TRUE.equals(toggle.getValue()), true));
             String key = "gui.roll_mod.crop_manager." + setting;
             b.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.HOVER_TOOLTIPS, e ->

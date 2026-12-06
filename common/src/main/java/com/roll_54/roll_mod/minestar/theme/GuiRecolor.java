@@ -122,7 +122,15 @@ public final class GuiRecolor {
      * {@code fill} (Extreme Sound Muffler's side panel, many mods' grey boxes) take the theme like their textures do.
      */
     public static int fillColor(int argb) {
-        UiTheme.Recolor recolor = active();
+        return recolor(active(), argb);
+    }
+
+    /**
+     * {@code argb} mapped through {@code recolor}'s tones as the recolour shader maps a grey pixel; anything coloured or
+     * see-through, or a null recolour, as it is. For art drawn where the shader does not run (LdLib's screens) that must
+     * still look as MI's does on a recoloured screen.
+     */
+    public static int recolor(@Nullable UiTheme.Recolor recolor, int argb) {
         if (recolor == null || (argb >>> 24) != 0xFF) return argb;
         int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
         int hi = Math.max(r, Math.max(g, b)), lo = Math.min(r, Math.min(g, b));
