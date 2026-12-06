@@ -1846,6 +1846,8 @@
   "gui.roll_mod.crop_manager.apply_mutagen": "Apply mutagen",
   "gui.roll_mod.crop_manager.auto_extract": "Push out the output",
   "gui.roll_mod.crop_manager.auto_insert": "Pull in herbicide and nutrients",
+  "gui.roll_mod.crop_manager.io.on": "On. A wrench picks the side",
+  "gui.roll_mod.crop_manager.io.off": "Off. A wrench picks the side",
   "msg.roll_mod.crop_manager.io_side": "Item side: %s",
   "direction.roll_mod.down": "down",
   "direction.roll_mod.up": "up",

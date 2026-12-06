@@ -1860,6 +1860,8 @@
   "gui.roll_mod.crop_manager.apply_mutagen": "Наносити мутаген",
   "gui.roll_mod.crop_manager.auto_extract": "Виштовхувати вихід",
   "gui.roll_mod.crop_manager.auto_insert": "Затягувати гербіцид і добрива",
+  "gui.roll_mod.crop_manager.io.on": "Увімкнено. Сторону вибирає ключ",
+  "gui.roll_mod.crop_manager.io.off": "Вимкнено. Сторону вибирає ключ",
   "msg.roll_mod.crop_manager.io_side": "Сторона предметів: %s",
   "direction.roll_mod.down": "низ",
   "direction.roll_mod.up": "верх",

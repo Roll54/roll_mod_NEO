@@ -55,13 +55,14 @@ public final class CropManagerUI {
 
     /** The narrowest the window gets; tiers with more tanks are wider. */
     public static final int MIN_PANEL_WIDTH = 176;
-    public static final int PANEL_HEIGHT = 184;
+    public static final int PANEL_HEIGHT = 190;
 
     private static final int SLOT = VendorUIHelper.SLOT_SIZE;
     private static final int GRID_COLUMNS = 6;
     private static final int GRID_ROWS = 3;
     private static final int GRID_X = 8;
-    private static final int GRID_Y = 20;
+    /** Under the title bar, which is as tall as MI's 20px buttons in it. */
+    private static final int GRID_Y = 26;
     /** Input item slots: herbicide level with the grid's top row, nutrients with its bottom row. */
     private static final int INPUT_X = 122;
     private static final int HERBICIDE_Y = GRID_Y;
@@ -72,12 +73,12 @@ public final class CropManagerUI {
     private static final int TANK_GAP = 4;
     private static final int TANK_HEIGHT = GRID_ROWS * SLOT;
     private static final int ENERGY_X = 8;
-    private static final int ENERGY_Y = 82;
+    private static final int ENERGY_Y = 88;
     /** As wide as the inventory under it (9 slots), so their edges line up. */
     private static final int ENERGY_WIDTH = 9 * SLOT;
     private static final int ENERGY_HEIGHT = 14;
     private static final int INVENTORY_X = 8;
-    private static final int INVENTORY_Y = 102;
+    private static final int INVENTORY_Y = 108;
     private static final int GEAR_SIZE = 16;
     /** An existing 16x16 gear in this mod's assets; nothing new is introduced for it. */
     private static final ResourceLocation GEAR_ICON =
@@ -122,7 +123,8 @@ public final class CropManagerUI {
         // Placeholder: MBD2 writes the tier's own name into ui:machine_name when the screen opens.
         title.setText("Crop Manager");
         title.setId("ui:machine_name");
-        root.addChild(VendorUIHelper.abs(title, 8, 6, 160, 10));
+        int buttonsX = panelWidth - GEAR_SIZE - 4 - 2 * (IO_BUTTON + 2);
+        root.addChild(VendorUIHelper.abs(title, 8, 9, buttonsX - 12, 10));
 
         for (int index = 0; index < GRID_COLUMNS * GRID_ROWS; index++) {
             ItemSlot slot = new ItemSlot();
@@ -163,6 +165,18 @@ public final class CropManagerUI {
         root.addChild(VendorUIHelper.abs(energyHolder, ENERGY_X, ENERGY_Y, ENERGY_WIDTH, ENERGY_HEIGHT));
 
         root.addChild(VendorUIHelper.playerInventory(INVENTORY_X, INVENTORY_Y));
+
+        // MI's auto-extract buttons in the title bar, left of the gear: push the output out, pull inputs in, on the
+        // side a wrench picked. Each drives a hidden switch, which syncs the setting (CropHarvesterTraitDefinition).
+        root.addChild(ioButton(harvester, CropHarvesterTraitDefinition.BUTTON_AUTO_EXTRACT, buttonsX));
+        root.addChild(ioButton(harvester, CropHarvesterTraitDefinition.BUTTON_AUTO_INSERT, buttonsX + IO_BUTTON + 2));
+        for (String setting : new String[]{CropHarvesterTraitDefinition.SETTING_AUTO_EXTRACT,
+                CropHarvesterTraitDefinition.SETTING_AUTO_INSERT}) {
+            com.lowdragmc.lowdraglib2.gui.ui.elements.Switch hidden = new com.lowdragmc.lowdraglib2.gui.ui.elements.Switch();
+            hidden.setId(harvester.settingId(setting));
+            hidden.setDisplay(false);
+            root.addChild(VendorUIHelper.abs(hidden, 0, 0, 1, 1));
+        }
 
         root.addChild(settingsPanel(harvester, panelWidth));
         root.addChild(gearButton(harvester, panelWidth));
@@ -211,6 +225,18 @@ public final class CropManagerUI {
      * by {@link CropHarvesterTraitDefinition#initTraitUI}, because this template is serialised to NBT
      * and rebuilt before it is ever shown, which drops any listener set at build time.
      */
+    private static final int IO_BUTTON = 20;
+
+    private static Button ioButton(CropHarvesterTraitDefinition harvester, String id, int x) {
+        Button button = new Button();
+        button.setId(harvester.settingId(id));
+        button.noText();
+        var texture = CropHarvesterTraitDefinition.ioButtonTexture(false,
+                CropHarvesterTraitDefinition.BUTTON_AUTO_INSERT.equals(id));
+        button.buttonStyle(style -> style.baseTexture(texture).hoverTexture(texture).pressedTexture(texture));
+        return VendorUIHelper.abs(button, x, 3, IO_BUTTON, IO_BUTTON);
+    }
+
     private static Button gearButton(CropHarvesterTraitDefinition harvester, int panelWidth) {
         Button gear = new Button();
         gear.setId(harvester.settingId(CropHarvesterTraitDefinition.SETTINGS_TOGGLE));
@@ -219,7 +245,7 @@ public final class CropManagerUI {
         gear.noText();
         SpriteTexture icon = SpriteTexture.of(GEAR_ICON);
         gear.buttonStyle(style -> style.baseTexture(icon).hoverTexture(icon).pressedTexture(icon));
-        return VendorUIHelper.abs(gear, panelWidth - GEAR_SIZE - 4, 4, GEAR_SIZE, GEAR_SIZE);
+        return VendorUIHelper.abs(gear, panelWidth - GEAR_SIZE - 4, 5, GEAR_SIZE, GEAR_SIZE);
     }
 
 

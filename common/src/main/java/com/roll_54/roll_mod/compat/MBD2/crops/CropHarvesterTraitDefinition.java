@@ -165,13 +165,16 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
     public static final String SETTING_APPLY_MUTAGEN = "apply_mutagen";
     public static final String SETTING_AUTO_EXTRACT = "auto_extract";
     public static final String SETTING_AUTO_INSERT = "auto_insert";
+    /** MI's auto-extract buttons in the title bar, each driving the hidden switch of its setting. */
+    public static final String BUTTON_AUTO_EXTRACT = "auto_extract_button";
+    public static final String BUTTON_AUTO_INSERT = "auto_insert_button";
     /** The collapsible settings window, and the gear that opens it. */
     public static final String SETTINGS_PANEL = "settings_panel";
     public static final String SETTINGS_TOGGLE = "settings_toggle";
 
     private static final int ROW_HEIGHT = 16;
     /** Switches every tier has; the feeding ones are added on top where the tier feeds. */
-    private static final int BASE_SETTING_ROWS = 6;
+    private static final int BASE_SETTING_ROWS = 4;
     private static final int SWITCH_WIDTH = 20;
     private static final int SWITCH_HEIGHT = 10;
     private static final int LABEL_X = 4 + SWITCH_WIDTH + 4;
@@ -208,9 +211,6 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
         addRow(container, 1, SETTING_APPLY_HERBICIDE, "gui.roll_mod.crop_manager.apply_herbicide");
         addRow(container, 2, SETTING_VOID_BIOMASS, "gui.roll_mod.crop_manager.void_biomass");
         addRow(container, 3, SETTING_RENDER_BOX, "gui.roll_mod.crop_manager.render_box");
-        // Item transfer on the side a wrench picks, as MI's machines do it.
-        addRow(container, 4, SETTING_AUTO_EXTRACT, "gui.roll_mod.crop_manager.auto_extract");
-        addRow(container, 5, SETTING_AUTO_INSERT, "gui.roll_mod.crop_manager.auto_insert");
         int row = BASE_SETTING_ROWS;
         if (nutrientFeeding) {
             addRow(container, row++, SETTING_FEED_NUTRIENTS, "gui.roll_mod.crop_manager.feed_nutrients");
@@ -265,6 +265,8 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
         bindSetting(ui, SETTING_APPLY_MUTAGEN, harvester::isApplyMutagen, harvester::setApplyMutagen);
         bindSetting(ui, SETTING_AUTO_EXTRACT, harvester::isAutoExtract, harvester::setAutoExtract);
         bindSetting(ui, SETTING_AUTO_INSERT, harvester::isAutoInsert, harvester::setAutoInsert);
+        bindIoButton(ui, BUTTON_AUTO_EXTRACT, SETTING_AUTO_EXTRACT, false);
+        bindIoButton(ui, BUTTON_AUTO_INSERT, SETTING_AUTO_INSERT, true);
         bindSettingsToggle(ui);
     }
 
@@ -278,6 +280,49 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
      * attached while building the template is silently dropped, which looks exactly like a dead
      * button with nothing in the log. Everything behavioural must be re-attached by id on the live UI.
      */
+    /** MI's item auto-extract button sprites: off, and lit. */
+    private static final net.minecraft.resources.ResourceLocation MI_SLOT_ATLAS = net.minecraft.resources.ResourceLocation
+            .fromNamespaceAndPath("modern_industrialization", "textures/gui/container/slot_atlas.png");
+
+    /** MI's 20x20 item-extract button for {@code on}; turned round (arrow pointing in) for the pull-in one. */
+    public static com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture ioButtonTexture(boolean on, boolean inward) {
+        var texture = com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture.of(MI_SLOT_ATLAS).setSprite(0, on ? 38 : 18, 20, 20);
+        if (inward) texture.rotate(180);
+        return texture;
+    }
+
+    /**
+     * An MI-style button flipping its setting's hidden switch (which carries the sync to the server), drawn lit while
+     * the setting is on. The click is attached here, on the live UI, since the template loses listeners.
+     */
+    private void bindIoButton(UI ui, String button, String setting, boolean inward) {
+        Switch toggle = ui.selectId(settingId(setting), Switch.class).findFirst().orElse(null);
+        if (toggle == null) return;
+        ui.selectId(settingId(button), Button.class).forEach(b -> {
+            boolean[] shown = {!Boolean.TRUE.equals(toggle.getValue())};
+            Runnable refresh = () -> {
+                boolean on = Boolean.TRUE.equals(toggle.getValue());
+                if (shown[0] == on) return;
+                shown[0] = on;
+                var texture = ioButtonTexture(on, inward);
+                b.buttonStyle(style -> style.baseTexture(texture).hoverTexture(texture).pressedTexture(texture));
+            };
+            refresh.run();
+            b.setOnClick(e -> {
+                toggle.setOn(!Boolean.TRUE.equals(toggle.getValue()), true);
+                refresh.run();
+            });
+            b.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK, e -> refresh.run());
+            String key = "gui.roll_mod.crop_manager." + setting;
+            b.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.HOVER_TOOLTIPS, e ->
+                    e.hoverTooltips = new com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips(java.util.List.of(
+                            Component.translatable(key),
+                            Component.translatable(Boolean.TRUE.equals(toggle.getValue())
+                                    ? "gui.roll_mod.crop_manager.io.on" : "gui.roll_mod.crop_manager.io.off")
+                                    .withStyle(net.minecraft.ChatFormatting.GRAY)), null, null, net.minecraft.world.item.ItemStack.EMPTY));
+        });
+    }
+
     private void bindSettingsToggle(UI ui) {
         UIElement panel = ui.selectId(settingId(SETTINGS_PANEL), UIElement.class).findFirst().orElse(null);
         if (panel == null) {
