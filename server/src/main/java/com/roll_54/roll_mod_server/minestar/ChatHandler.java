@@ -103,6 +103,8 @@ public class ChatHandler {
         String content = event.getMessage().getString().trim();
         if (content.isEmpty()) return;
         handleGlobalChat(sender, content);
+        // Discord & Chat Images forwards vanilla chat only, which is locked here: Global goes to it through its API.
+        com.roll_54.roll_mod.compat.discordchat.DiscordBridge.sendGlobal(sender, content);
     }
 
     private static void sendLocal(ServerPlayer sender, String text) {
