@@ -115,25 +115,59 @@ public final class SpawnerChestHelper {
             return false;
         }
 
-        // Fit check on a scratch copy of the destination so we never partially insert or lose items.
-        ItemStackHandler scratch = new ItemStackHandler(dest.getSlots());
+        // Fit check against the destination itself, not a copy of its slots: storages with one slot (drawers, many
+        // modded containers) report an extra always-empty insertion slot, or slot limits a copy cannot know, so a
+        // copy said "fits" while the real insert handed everything back — and the spawner went on producing into a
+        // full storage, the leftovers lost. Each kind of item, all of it at once, must go in when simulated.
+        List<ItemStack> merged = new java.util.ArrayList<>();
+        for (ItemStack drop : drops) {
+            if (drop.isEmpty()) continue;
+            ItemStack same = null;
+            for (ItemStack m : merged) {
+                if (ItemStack.isSameItemSameComponents(m, drop)) {
+                    same = m;
+                    break;
+                }
+            }
+            if (same != null) same.grow(drop.getCount());
+            else merged.add(drop.copy());
+        }
+        for (ItemStack kind : merged) {
+            if (!ItemHandlerHelper.insertItemStacked(dest, kind.copy(), true).isEmpty()) {
+                return false; // Would not fit -> pause, keep everything.
+            }
+        }
+        // Different kinds can still compete for the same room: a copy that keeps the destination's own slot limits
+        // checks the whole batch together.
+        ItemStackHandler scratch = new ItemStackHandler(dest.getSlots()) {
+            @Override
+            public int getSlotLimit(int slot) {
+                return dest.getSlotLimit(slot);
+            }
+
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return dest.isItemValid(slot, stack);
+            }
+        };
         for (int i = 0; i < dest.getSlots(); i++) {
             scratch.setStackInSlot(i, dest.getStackInSlot(i).copy());
         }
-        for (ItemStack drop : drops) {
-            if (drop.isEmpty()) {
-                continue;
-            }
-            ItemStack leftover = ItemHandlerHelper.insertItem(scratch, drop.copy(), false);
-            if (!leftover.isEmpty()) {
-                return false; // Whole batch would not fit -> pause, keep everything.
+        for (ItemStack kind : merged) {
+            if (!ItemHandlerHelper.insertItemStacked(scratch, kind.copy(), false).isEmpty()) {
+                return false;
             }
         }
 
-        // Everything fits: commit the real insertion.
-        for (ItemStack drop : drops) {
-            if (!drop.isEmpty()) {
-                ItemHandlerHelper.insertItem(dest, drop.copy(), false);
+        // Everything fits: commit the real insertion. Should the storage still hand something back, it is dropped on
+        // top of the spawner rather than lost.
+        for (ItemStack kind : merged) {
+            ItemStack left = ItemHandlerHelper.insertItemStacked(dest, kind.copy(), false);
+            if (!left.isEmpty()) {
+                net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(level,
+                        entity.getX(), entity.getY() + 1.1, entity.getZ(), left);
+                item.setDefaultPickUpDelay();
+                level.addFreshEntity(item);
             }
         }
         return true;
