@@ -237,7 +237,7 @@ public final class BattlePassService {
     static void checkQuests(ServerPlayer player) {
         BattlePassConfig config = BattlePassConfig.get();
         BattlePassState state = BattlePassState.get(player.server);
-        BattlePassState.Player data = state.player(player.getUUID());
+        BattlePassState.Player data = teamData(state, player);
         boolean prime = TeleportService.isPrime(player);
         boolean dirty = false;
         List<String[]> keys = new ArrayList<>();
@@ -265,6 +265,44 @@ public final class BattlePassService {
         if (dirty) state.setDirty();
     }
 
+    /* ----------------------------------------------------- team ---------------------------------------------------- */
+
+    /**
+     * The player's FTB team's share of the pass: its points and its weekly and seasonal task progress, which every
+     * member adds to and sees (the rewards each member takes stay their own, {@code state.player(uuid)}). Keyed by the
+     * party's team id, the same group the daily tasks use; a player in no party is their own team. A party's share
+     * is started, the first time it is needed, from its members' own: the most points any of them had, each task's
+     * furthest progress and every task any of them finished.
+     */
+    static BattlePassState.Player teamData(BattlePassState state, ServerPlayer player) {
+        java.util.UUID teamId = com.roll_54.roll_mod.minestar.dailytasks.DailyTaskGroups.idOf(player);
+        if (teamId.equals(player.getUUID())) return state.player(teamId);
+        BattlePassState.Player team = state.players.get(teamId);
+        if (team != null) return team;
+        team = state.player(teamId);
+        for (java.util.UUID member : com.roll_54.roll_mod.minestar.dailytasks.DailyTaskGroups.of(player).members()) {
+            BattlePassState.Player own = state.players.get(member);
+            if (own == null) continue;
+            team.points = Math.max(team.points, own.points);
+            BattlePassState.Player into = team;
+            own.progress.forEach((key, value) -> into.progress.merge(key, value, Math::max));
+            team.done.addAll(own.done);
+        }
+        state.setDirty();
+        return team;
+    }
+
+    /** Sends the pass to every online member of the player's FTB team (its points and progress are shared). */
+    static void syncTeam(ServerPlayer player) {
+        for (java.util.UUID member : com.roll_54.roll_mod.minestar.dailytasks.DailyTaskGroups.of(player).members()) {
+            ServerPlayer online = player.server.getPlayerList().getPlayer(member);
+            if (online != null) sync(online);
+        }
+        if (!com.roll_54.roll_mod.minestar.dailytasks.DailyTaskGroups.of(player).members().contains(player.getUUID())) {
+            sync(player);
+        }
+    }
+
     /* ---------------------------------------------------- points --------------------------------------------------- */
 
     /** Starcoins paid for each point (cup) earned past the pass's last level. */
@@ -276,7 +314,7 @@ public final class BattlePassService {
     public static void addPoints(ServerPlayer player, long amount, Component why) {
         if (amount <= 0) return;
         BattlePassState state = BattlePassState.get(player.server);
-        BattlePassState.Player data = state.player(player.getUUID());
+        BattlePassState.Player data = teamData(state, player);
         // Past the pass's last level the points are worth nothing more, so they pay out as starcoins,
         // TaskSettings.starcoinsPerCup each. The cap
         // is the longer of the two tracks, so a free player who buys Prime later still has its levels to open.
@@ -297,7 +335,7 @@ public final class BattlePassService {
                 ? Component.translatable("msg.roll_mod.battlepass.points.coins", coins, why)
                 : Component.translatable("msg.roll_mod.battlepass.points", amount, why))
                 .withStyle(ChatFormatting.GOLD), true);
-        sync(player);
+        syncTeam(player);
     }
 
     /** A daily task's reward was claimed: the daily's share of points. Called from {@code DailyTaskManager.claim}. */
@@ -324,7 +362,7 @@ public final class BattlePassService {
         }
         if (!hooks.contains(hook)) return;
         BattlePassConfig config = BattlePassConfig.get();
-        BattlePassState.Player data = state.player(player.getUUID());
+        BattlePassState.Player data = teamData(state, player);
         boolean prime = TeleportService.isPrime(player);
         boolean dirty = false;
         for (BattlePassState.Batch batch : state.batches) {
@@ -355,7 +393,7 @@ public final class BattlePassService {
             player.sendSystemMessage(Component.translatable("msg.roll_mod.battlepass.task_done",
                     def.name(), points).withStyle(ChatFormatting.GOLD));
             data.points += points;
-            sync(player);
+            syncTeam(player);
         }
         return true;
     }
@@ -410,12 +448,14 @@ public final class BattlePassService {
     public static void claimAll(ServerPlayer player) {
         BattlePassConfig config = BattlePassConfig.get();
         BattlePassState state = BattlePassState.get(player.server);
+        // The team's points open the levels; what this player has taken is their own.
         BattlePassState.Player data = state.player(player.getUUID());
+        long points = teamData(state, player).points;
         boolean any = false;
         for (boolean prime : new boolean[]{false, true}) {
             if (prime && !TeleportService.isPrime(player)) continue;
             int max = prime ? BattlePassConfig.PRIME_LEVELS : BattlePassConfig.FREE_LEVELS;
-            int reached = Math.min(max, prime ? primeLevel(data.points) : freeLevel(data.points));
+            int reached = Math.min(max, prime ? primeLevel(points) : freeLevel(points));
             List<String> track = prime ? config.prime : config.free;
             for (int level = 1; level <= reached && level <= track.size(); level++) {
                 if (prime ? data.primeClaimed(level) : data.freeClaimed(level)) continue;
@@ -436,11 +476,13 @@ public final class BattlePassService {
     public static void claim(ServerPlayer player, boolean prime, int level, int pick) {
         BattlePassConfig config = BattlePassConfig.get();
         BattlePassState state = BattlePassState.get(player.server);
+        // The team's points open the levels; what this player has taken is their own.
         BattlePassState.Player data = state.player(player.getUUID());
+        long points = teamData(state, player).points;
         int max = prime ? BattlePassConfig.PRIME_LEVELS : BattlePassConfig.FREE_LEVELS;
         if (level < 1 || level > max) return;
         if (prime && !TeleportService.isPrime(player)) return;
-        int reached = prime ? primeLevel(data.points) : freeLevel(data.points);
+        int reached = prime ? primeLevel(points) : freeLevel(points);
         if (level > reached) return;
         if (prime ? data.primeClaimed(level) : data.freeClaimed(level)) return;
         int block = (level - 1) / (prime ? BattlePassConfig.PRIME_PER_BLOCK : BattlePassConfig.FREE_PER_BLOCK);
@@ -515,7 +557,9 @@ public final class BattlePassService {
         checkQuests(player);
         BattlePassConfig config = BattlePassConfig.get();
         BattlePassState state = BattlePassState.get(player.server);
-        BattlePassState.Player data = state.player(player.getUUID());
+        // Points and task progress are the FTB team's; the rewards taken are the player's own.
+        BattlePassState.Player data = teamData(state, player);
+        BattlePassState.Player own = state.player(player.getUUID());
         boolean prime = TeleportService.isPrime(player);
         CompoundTag tag = new CompoundTag();
         tag.putInt("season", config.season);
@@ -527,8 +571,8 @@ public final class BattlePassService {
         tag.putInt("pEasy", config.pointsEasy);
         tag.putInt("pHard", config.pointsHard);
         tag.putInt("pPrime", config.pointsPrimeTask);
-        tag.putLongArray("claimedFree", data.claimedFree);
-        tag.putLong("claimedPrime", data.claimedPrime);
+        tag.putLongArray("claimedFree", own.claimedFree);
+        tag.putLong("claimedPrime", own.claimedPrime);
         tag.putBoolean("prime", prime);
         int open = 0;
         for (int b = 0; b < BattlePassConfig.BLOCKS; b++) if (blockOpen(player, b)) open |= 1 << b;
@@ -695,10 +739,10 @@ public final class BattlePassService {
         MinecraftServer server = event.getServer();
         // Quest tasks finish when their quest does: look once a minute.
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            BattlePassState.Player data = BattlePassState.get(server).player(player.getUUID());
+            BattlePassState.Player data = teamData(BattlePassState.get(server), player);
             long before = data.points;
             checkQuests(player);
-            if (data.points != before) sync(player);
+            if (data.points != before) syncTeam(player);
         }
         if (rollIfNeeded(server)) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -776,8 +820,9 @@ public final class BattlePassService {
                                     config.primeThreshold(BattlePassConfig.PRIME_LEVELS));
                             BattlePassState state = BattlePassState.get(ctx.getSource().getServer());
                             for (ServerPlayer p : targets) {
-                                state.player(p.getUUID()).points = Math.max(state.player(p.getUUID()).points, full);
-                                sync(p);
+                                BattlePassState.Player team = teamData(state, p);
+                                team.points = Math.max(team.points, full);
+                                syncTeam(p);
                             }
                             state.setDirty();
                             ctx.getSource().sendSuccess(() -> Component.translatable("msg.roll_mod.battlepass.completed",
@@ -790,8 +835,10 @@ public final class BattlePassService {
                             var targets = EntityArgument.getPlayers(ctx, "targets");
                             BattlePassState state = BattlePassState.get(ctx.getSource().getServer());
                             for (ServerPlayer p : targets) {
+                                // The player's own claims, and their team's points and progress (shared by the team).
+                                state.players.remove(com.roll_54.roll_mod.minestar.dailytasks.DailyTaskGroups.idOf(p));
                                 state.players.remove(p.getUUID());
-                                sync(p);
+                                syncTeam(p);
                             }
                             state.setDirty();
                             ctx.getSource().sendSuccess(() -> Component.translatable("msg.roll_mod.battlepass.reset",
@@ -806,8 +853,8 @@ public final class BattlePassService {
                                     int amount = IntegerArgumentType.getInteger(ctx, "amount");
                                     BattlePassState state = BattlePassState.get(ctx.getSource().getServer());
                                     for (ServerPlayer p : targets) {
-                                        state.player(p.getUUID()).points = amount;
-                                        sync(p);
+                                        teamData(state, p).points = amount;
+                                        syncTeam(p);
                                     }
                                     state.setDirty();
                                     ctx.getSource().sendSuccess(() -> Component.translatable("msg.roll_mod.battlepass.set",
