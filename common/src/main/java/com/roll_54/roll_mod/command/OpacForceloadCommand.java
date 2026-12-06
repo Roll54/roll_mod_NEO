@@ -21,7 +21,8 @@ import java.util.Collection;
  * Claims: {@code amount} (1 when left out) is added to their OPAC "bonus chunk forceloads", on top of what they had.
  * {@code /rollmod admin forceloads remove <players> [amount]} takes them away again, the bonus never below 0. OPAC keeps
  * the bonus in {@code <world>/data/openpartiesandclaims/player-configs/<uuid>.toml} ({@code bonusChunkForceloads}).
- * Operators only. Does nothing without OPAC.
+ * Operators and the console only (players cannot run it); it works on any player, operator or not. Does nothing
+ * without OPAC.
  */
 @EventBusSubscriber(modid = RollMod.MODID)
 public final class OpacForceloadCommand {
@@ -96,12 +97,17 @@ public final class OpacForceloadCommand {
             Integer raw = config.getRaw(option);
             int next = Math.max(0, (raw == null ? 0 : raw) + delta);
             var result = config.tryToSet(option, next);
-            if (result != xaero.pac.common.server.player.config.api.v2.IPlayerConfigAPI.SetResult.SUCCESS) {
-                RollMod.LOGGER.warn("[Forceloads] OPAC refused bonus forceloads {} for {}: {}", next,
-                        player.getGameProfile().getName(), result);
-                return -1;
+            if (result == xaero.pac.common.server.player.config.api.v2.IPlayerConfigAPI.SetResult.SUCCESS) return next;
+            // tryToSet asks whether the player may set this option themselves, which only an operator may: for
+            // everyone else it is refused. This command is the admin's, so the value is written past that check.
+            if (config instanceof xaero.pac.common.server.player.config.PlayerConfig<?> own) {
+                own.forceSet(option, next);
+                own.setDirty(true);
+                return next;
             }
-            return next;
+            RollMod.LOGGER.warn("[Forceloads] OPAC refused bonus forceloads {} for {}: {}", next,
+                    player.getGameProfile().getName(), result);
+            return -1;
         }
     }
 }
