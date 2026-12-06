@@ -13,7 +13,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import com.roll_54.roll_mod.minestar.hunger.HungerScaling;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.EventPriority;
@@ -192,7 +191,7 @@ public final class StatusBars {
                     mount.getDisplayName(), number(mount.getHealth()), number(mount.getMaxHealth())))));
         } else {
             int food = player.getFoodData().getFoodLevel();
-            int maxFood = HungerScaling.maxFood(player);
+            int maxFood = net.minecraft.world.food.FoodConstants.MAX_FOOD;
             float fraction = Math.min(1f, food / (float) maxFood);
             bar(graphics, right, ry, fraction, player.hasEffect(MobEffects.HUNGER) ? FOOD_HUNGER_EFFECT : FOOD);
             // Farmer's Delight's Nourishment (hunger doesn't drain) as gold strips over the fill, as absorption on

@@ -264,35 +264,6 @@ public class MyConfig extends Config {
                 List.of("minecraft:falling_block"));
     }
 
-    @Comment("Hunger that grows with max health: more hunger bars and faster drain past 20 health.")
-    public HungerSettings hunger = new HungerSettings();
-
-    public static class HungerSettings extends ConfigSection {
-        @Comment("Give players with more max health extra hunger bars (20 food each).")
-        public boolean scaleWithHealth = true;
-
-        @Comment("Max health at which the second hunger bar is added.")
-        @ValidatedInt.Restrict(min = 21, max = 100_000)
-        public int firstExtraBarAt = 30;
-
-        @Comment("Every this much max health past firstExtraBarAt adds another hunger bar.")
-        @ValidatedInt.Restrict(min = 1, max = 100_000)
-        public int healthPerBar = 10;
-
-        @Comment("""
-            Food drains as many times faster as there are hunger bars (2 bars = 2x), so a full stomach lasts as long
-            as vanilla's but takes more food to fill.
-            """)
-        public boolean fasterDrain = true;
-
-        @Comment("""
-            With extra hunger bars, natural regeneration keeps healing while food is at least this (vanilla stops below
-            18, which on a big stomach left everything past the top few points useless for healing).
-            """)
-        @ValidatedInt.Restrict(min = 0, max = 100_000)
-        public int regenDownTo = 10;
-    }
-
     @Comment("'/neoforge generate' pregeneration tuning. Applies to every running generation, read each time chunks are queued.")
     public PregenSettings pregen = new PregenSettings();
 

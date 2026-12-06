@@ -51,9 +51,8 @@ public final class HealService {
         player.setHealth(player.getMaxHealth());
 
         FoodData food = player.getFoodData();
-        int maxFood = com.roll_54.roll_mod.minestar.hunger.HungerScaling.maxFood(player);
-        food.setFoodLevel(maxFood);
-        food.setSaturation(maxFood);
+        food.setFoodLevel(20);
+        food.setSaturation(20.0F);
         food.setExhaustion(0.0F);
 
         player.clearFire();
