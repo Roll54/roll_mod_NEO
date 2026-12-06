@@ -23,22 +23,6 @@ public final class CropManagerThemeHandler {
 
     private CropManagerThemeHandler() {}
 
-    private static final net.minecraft.resources.ResourceLocation MI_BACKGROUND = net.minecraft.resources.ResourceLocation
-            .fromNamespaceAndPath("modern_industrialization", "textures/gui/container/background.png");
-    private static final net.minecraft.resources.ResourceLocation MI_ATLAS = net.minecraft.resources.ResourceLocation
-            .fromNamespaceAndPath("modern_industrialization", "textures/gui/container/slot_atlas.png");
-
-    /** MI's window (its 176x166 background, stretched by its 4px frame) and MI's item slot on every slot. */
-    private static void miLook(com.lowdragmc.lowdraglib2.gui.ui.UIElement root) {
-        var window = com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture.of(MI_BACKGROUND)
-                .setSprite(0, 0, 176, 166).setBorder(4);
-        root.style(style -> style.background(window));
-        root.select(".panel_bg").forEach(panel -> panel.style(style -> style.background(window)));
-        var slot = com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture.of(MI_ATLAS).setSprite(0, 0, 18, 18);
-        root.select("*", com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot.class)
-                .forEach(item -> item.style(style -> style.background(slot)));
-    }
-
     @SubscribeEvent
     public static void onMachineUI(MachineUIEvent event) {
         UI ui = event.getUi();
@@ -47,10 +31,6 @@ public final class CropManagerThemeHandler {
         // Again on the built tree: the template is copied for each screen, and a slot's style may not come with it.
         CropManagerUI.GHOSTS.forEach((id, image) -> ui.rootElement.selectId(id,
                 com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot.class).forEach(slot -> CropManagerUI.ghost(slot, image)));
-        // MI's look rather than the hub theme: the vanilla-style sheet, MI's window and slot art.
-        miLook(ui.rootElement);
-        event.setUi(UI.of(ui.rootElement, java.util.List.of(
-                com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager.INSTANCE.getStylesheetSafe(
-                        com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager.MC_MERGED)), ui.dynamicSize));
+        event.setUi(UI.of(ui.rootElement, RollUi.sheets(), ui.dynamicSize));
     }
 }

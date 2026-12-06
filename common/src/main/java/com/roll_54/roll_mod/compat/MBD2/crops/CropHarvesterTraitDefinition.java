@@ -264,9 +264,7 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
         bindSetting(ui, SETTING_FEED_NUTRIENTS, harvester::isFeedNutrients, harvester::setFeedNutrients);
         bindSetting(ui, SETTING_APPLY_MUTAGEN, harvester::isApplyMutagen, harvester::setApplyMutagen);
         bindSetting(ui, SETTING_AUTO_EXTRACT, harvester::isAutoExtract, harvester::setAutoExtract);
-        bindSetting(ui, SETTING_AUTO_INSERT, harvester::isAutoInsert, harvester::setAutoInsert);
         bindIoButton(ui, BUTTON_AUTO_EXTRACT, SETTING_AUTO_EXTRACT, false);
-        bindIoButton(ui, BUTTON_AUTO_INSERT, SETTING_AUTO_INSERT, true);
         bindSettingsToggle(ui);
     }
 
@@ -445,11 +443,11 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
 
         /**
          * MI's output marks on the item side picked with a wrench: the arrow frame, and the item one over it while
-         * items move there (pushed out or pulled in).
+         * items are pushed out there.
          */
         private void drawIoSide(CropHarvesterTrait harvester, BlockEntity blockEntity, PoseStack poseStack,
                                 MultiBufferSource buffer, int overlay) {
-            if (!harvester.isIoSideSet() && !harvester.isAutoExtract() && !harvester.isAutoInsert()) return;
+            if (!harvester.isIoSideSet() && !harvester.isAutoExtract()) return;
             Direction side = harvester.ioSide();
             int light = blockEntity.getLevel() == null ? 0xF000F0
                     : net.minecraft.client.renderer.LevelRenderer.getLightColor(blockEntity.getLevel(),
@@ -458,7 +456,7 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
                     net.minecraft.client.renderer.RenderType.entityCutout(
                             net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS));
             drawFace(poseStack, consumer, side, OUTPUT_OVERLAY, light, overlay, 0.001f);
-            if (harvester.isAutoExtract() || harvester.isAutoInsert()) {
+            if (harvester.isAutoExtract()) {
                 drawFace(poseStack, consumer, side, OUTPUT_ITEM_OVERLAY, light, overlay, 0.002f);
             }
         }

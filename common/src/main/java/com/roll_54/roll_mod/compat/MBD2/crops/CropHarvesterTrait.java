@@ -95,7 +95,11 @@ public class CropHarvesterTrait extends Trait {
     @Persisted
     @DescSynced
     private boolean autoExtract = false;
-    /** Pull herbicide and nutrients from the container on {@link #ioSide}. */
+    /**
+     * Pull herbicide and nutrients from the container on {@link #ioSide}.
+     * @deprecated the Crop Manager only pushes its output out now; kept so saved machines still load.
+     */
+    @Deprecated
     @Persisted
     @DescSynced
     private boolean autoInsert = false;
@@ -161,7 +165,7 @@ public class CropHarvesterTrait extends Trait {
         machine.setMachineState(activeHoldTicks > 0 ? "working" : "base");
 
         // Item transfer on the I/O side, twice a second like MI's machines.
-        if ((autoExtract || autoInsert) && machine.getOffsetTimer() % IO_INTERVAL == 0) {
+        if (autoExtract && machine.getOffsetTimer() % IO_INTERVAL == 0) {
             transferItems(level, machine);
         }
 
@@ -468,7 +472,7 @@ public class CropHarvesterTrait extends Trait {
         this.ioSide = side.ordinal();
     }
 
-    /** Pushes the output grid into, and pulls herbicide and nutrients from, the container on the I/O side. */
+    /** Pushes the output grid into the container on the I/O side, as MI's item auto-extract does. */
     private void transferItems(ServerLevel level, MBDMachine machine) {
         Direction side = ioSide();
         BlockPos neighbour = machine.getPos().relative(side);
@@ -487,26 +491,6 @@ public class CropHarvesterTrait extends Trait {
                     int moved = stack.getCount() - left.getCount();
                     if (moved > 0) output.storage.extractItem(slot, moved, false);
                 }
-            }
-        }
-        if (autoInsert) {
-            pullInto(other, slotTrait(definition.getHerbicideSlotName()));
-            if (definition.isNutrientFeeding()) pullInto(other, slotTrait(definition.getNutrientSlotName()));
-        }
-    }
-
-    /** Fills {@code into}'s slots from {@code from}, with whatever they accept. */
-    private static void pullInto(net.neoforged.neoforge.items.IItemHandler from, @Nullable ItemSlotCapabilityTrait into) {
-        if (into == null) return;
-        for (int target = 0; target < into.storage.getSlots(); target++) {
-            for (int source = 0; source < from.getSlots(); source++) {
-                ItemStack offered = from.extractItem(source, 64, true);
-                if (offered.isEmpty() || !into.storage.isItemValid(target, offered)) continue;
-                ItemStack left = into.storage.insertItem(target, offered, true);
-                int fits = offered.getCount() - left.getCount();
-                if (fits <= 0) continue;
-                ItemStack taken = from.extractItem(source, fits, false);
-                into.storage.insertItem(target, taken, false);
             }
         }
     }

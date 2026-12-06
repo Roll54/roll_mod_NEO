@@ -123,7 +123,7 @@ public final class CropManagerUI {
         // Placeholder: MBD2 writes the tier's own name into ui:machine_name when the screen opens.
         title.setText("Crop Manager");
         title.setId("ui:machine_name");
-        int buttonsX = panelWidth - GEAR_SIZE - 4 - 2 * (IO_BUTTON + 2);
+        int buttonsX = panelWidth - GEAR_SIZE - 4 - (IO_BUTTON + 2);
         root.addChild(VendorUIHelper.abs(title, 8, 9, buttonsX - 12, 10));
 
         for (int index = 0; index < GRID_COLUMNS * GRID_ROWS; index++) {
@@ -166,12 +166,10 @@ public final class CropManagerUI {
 
         root.addChild(VendorUIHelper.playerInventory(INVENTORY_X, INVENTORY_Y));
 
-        // MI's auto-extract buttons in the title bar, left of the gear: push the output out, pull inputs in, on the
-        // side a wrench picked. Each drives a hidden switch, which syncs the setting (CropHarvesterTraitDefinition).
+        // MI's auto-extract button in the title bar, left of the gear: pushes the output out on the side a wrench
+        // picked. It drives a hidden switch, which syncs the setting (CropHarvesterTraitDefinition).
         root.addChild(ioButton(harvester, CropHarvesterTraitDefinition.BUTTON_AUTO_EXTRACT, buttonsX));
-        root.addChild(ioButton(harvester, CropHarvesterTraitDefinition.BUTTON_AUTO_INSERT, buttonsX + IO_BUTTON + 2));
-        for (String setting : new String[]{CropHarvesterTraitDefinition.SETTING_AUTO_EXTRACT,
-                CropHarvesterTraitDefinition.SETTING_AUTO_INSERT}) {
+        for (String setting : new String[]{CropHarvesterTraitDefinition.SETTING_AUTO_EXTRACT}) {
             com.lowdragmc.lowdraglib2.gui.ui.elements.Switch hidden = new com.lowdragmc.lowdraglib2.gui.ui.elements.Switch();
             hidden.setId(harvester.settingId(setting));
             hidden.setDisplay(false);

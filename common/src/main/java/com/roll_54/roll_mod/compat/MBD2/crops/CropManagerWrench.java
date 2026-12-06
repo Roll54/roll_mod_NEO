@@ -20,8 +20,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * A wrench on a Crop Manager's face makes it the machine's item side, as on an MI machine: outputs are pushed out
- * there and herbicide and nutrients pulled in from there, when switched on in the settings panel. Sneaking with the
+ * A wrench on a Crop Manager's face makes it the machine's item side, as on an MI machine: the output is pushed out
+ * there while the title bar's auto-extract button is on. Sneaking with the
  * wrench is left alone (MI's dismantling).
  */
 @EventBusSubscriber(modid = RollMod.MODID)
