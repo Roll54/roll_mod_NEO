@@ -27,7 +27,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 @EventBusSubscriber(modid = RollMod.MODID)
 public final class CropManagerWrench {
 
-    private static final TagKey<Item> WRENCHES =
+    static final TagKey<Item> WRENCHES =
             TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "tools/wrench"));
 
     private CropManagerWrench() {}
@@ -45,7 +45,8 @@ public final class CropManagerWrench {
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (event.getLevel().isClientSide()) return;
-        Direction face = event.getFace();
+        // MI's zones: the middle of a face picks that face, an edge the face next to it (CropManagerWrenchOverlay).
+        Direction face = aztech.modern_industrialization.machines.MachineOverlay.findHitSide(event.getHitVec());
         if (face == null) return;
         for (var trait : machine.getAdditionalTraits()) {
             if (trait instanceof CropHarvesterTrait harvester) {
