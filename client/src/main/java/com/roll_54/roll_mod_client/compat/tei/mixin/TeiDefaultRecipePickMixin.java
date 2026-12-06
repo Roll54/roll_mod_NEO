@@ -3,7 +3,6 @@ package com.roll_54.roll_mod_client.compat.tei.mixin;
 import com.roll_54.roll_mod_client.compat.tei.tree.TeiRecipeTreePicker;
 import dev.lorp.tei.api.TeiDisplay;
 import dev.lorp.tei.client.DefaultRecipes;
-import net.minecraft.world.item.Item;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,7 +23,7 @@ public abstract class TeiDefaultRecipePickMixin {
     }
 
     @Inject(method = "toggleStack", at = @At("HEAD"), cancellable = true)
-    private static void roll_mod$pickStackDefault(TeiDisplay recipe, Item forItem, CallbackInfo ci) {
+    private static void roll_mod$pickStackDefault(TeiDisplay recipe, Object forKey, CallbackInfo ci) {
         if (TeiRecipeTreePicker.offer(recipe)) ci.cancel();
     }
 }

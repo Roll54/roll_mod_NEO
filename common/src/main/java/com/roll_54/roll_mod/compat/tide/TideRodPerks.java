@@ -36,6 +36,27 @@ public final class TideRodPerks {
 
     private TideRodPerks() {}
 
+    /**
+     * A rod with the meteorite hook on says what the hook does, in the gold of the rod perks (Tide's rods list no
+     * accessories of their own). Our rods add it after their perks, other Tide rods get it from the tooltip event.
+     */
+    static void addHookLine(ItemStack rod, java.util.List<net.minecraft.network.chat.Component> lines, int at) {
+        if (TideRods.METEORITE_HOOK == null) return;
+        ItemStack hook = com.li64.tide.data.rods.CustomRodManager.getHook(rod);
+        if (hook.isEmpty() || !hook.is(TideRods.METEORITE_HOOK.get())) return;
+        lines.add(Math.min(at, lines.size()), net.minecraft.network.chat.Component.translatable("item.roll_mod.meteorite_hook.desc")
+                .withStyle(net.minecraft.ChatFormatting.GOLD));
+    }
+
+    @SubscribeEvent
+    public static void onTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+        ItemStack stack = event.getItemStack();
+        if (stack.getItem() instanceof com.li64.tide.registries.items.TideFishingRodItem
+                && !(stack.getItem() instanceof RollFishingRodItem)) {
+            addHookLine(stack, event.getToolTip(), 1);
+        }
+    }
+
     @SubscribeEvent
     public static void onFished(ItemFishedEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;

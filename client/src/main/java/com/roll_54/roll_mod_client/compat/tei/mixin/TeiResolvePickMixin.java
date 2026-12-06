@@ -3,7 +3,6 @@ package com.roll_54.roll_mod_client.compat.tei.mixin;
 import com.roll_54.roll_mod_client.compat.tei.tree.TeiRecipeTreePicker;
 import dev.lorp.tei.api.TeiDisplay;
 import dev.lorp.tei.client.gui.RecipeTreeScreen;
-import net.minecraft.world.item.Item;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class TeiResolvePickMixin {
 
     @Inject(method = "setResolution", at = @At("HEAD"), cancellable = true)
-    private static void roll_mod$pick(Item item, TeiDisplay recipe, CallbackInfo ci) {
+    private static void roll_mod$pick(Object key, TeiDisplay recipe, CallbackInfo ci) {
         if (TeiRecipeTreePicker.offer(recipe)) ci.cancel();
     }
 }

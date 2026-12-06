@@ -89,5 +89,6 @@ public class RollFishingRodItem extends TideFishingRodItem {
                     // The stabiliser reads as Tide's diamond line does ("-25% catch difficulty"), in its blue.
                     .withStyle(perk == Perk.STEADY ? ChatFormatting.BLUE : ChatFormatting.GOLD));
         }
+        TideRodPerks.addHookLine(stack, lines, lines.size());
     }
 }
