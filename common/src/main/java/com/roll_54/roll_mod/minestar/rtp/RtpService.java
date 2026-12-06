@@ -89,6 +89,9 @@ public final class RtpService {
 
     private static final Map<UUID, Search> SEARCHING = new ConcurrentHashMap<>();
 
+    /** How many chunks a landing keeps from anyone's claim (Open Parties and Claims). */
+    private static final int CLAIM_MARGIN = 1;
+
     /** Where the End's outer islands begin, out past the void around the main island. */
     private static final int END_OUTER = 1100;
     /** The main End island's ring the player may land on: off the exit portal and the obsidian platform, short of its edge. */
@@ -336,6 +339,10 @@ public final class RtpService {
 
         // Negative offset shrinks the bounds rather than widening them, so this is the margin.
         if (!border.isWithinBounds(x, z, -BORDER_MARGIN)) return null;
+
+        // Never into someone's claim, nor right at its edge: Open Parties and Claims' claims are a lookup each, no
+        // chunk needed.
+        if (com.roll_54.roll_mod.compat.opac.OpacClaims.claimedNear(level, x >> 4, z >> 4, CLAIM_MARGIN)) return null;
 
         // The generator can say how high the land is and which biome is there without a chunk
         // existing, which throws out oceans, rivers and the void for free.
