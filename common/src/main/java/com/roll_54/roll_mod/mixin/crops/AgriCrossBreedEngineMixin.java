@@ -58,6 +58,15 @@ public abstract class AgriCrossBreedEngineMixin {
         }
     }
 
+    /** Cloning happens twice as often: {@code spread_chance} × {@value CropBreedingSettings#SPREAD_CHANCE_MULTIPLIER}. */
+    @ModifyExpressionValue(
+            method = "doClone",
+            at = @At(value = "INVOKE", target = "Lcom/agricraft/agricraft/api/plant/AgriPlant;getSpreadChance(Lcom/agricraft/agricraft/api/crop/AgriGrowthStage;)D")
+    )
+    private double roll_mod$spreadChance(double chance) {
+        return CropBreeding.spreadChance(chance);
+    }
+
     /** Fertility keeps its 1–10 meaning with stats stored up to 20: fertility 10+ is always picked. */
     @ModifyExpressionValue(
             method = "rollFertility",

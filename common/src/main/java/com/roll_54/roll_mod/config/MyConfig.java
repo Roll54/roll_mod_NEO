@@ -137,9 +137,8 @@ public class MyConfig extends Config {
         public ValidatedInt maxTries = new ValidatedInt(100, 1000, 1);
 
         @Comment("""
-                Candidates examined per server tick, per searching player. These checks cost no
-                chunk — at most one chunk is generated per player per tick regardless — so raising
-                this only makes the search settle on a promising spot sooner.
+                Unused. Candidates are now examined on a background thread, all of them in one go,
+                so there is nothing to spread over ticks. Kept so existing configs still load.
                 """)
         public ValidatedInt triesPerTick = new ValidatedInt(2, 20, 1);
 
@@ -256,6 +255,42 @@ public class MyConfig extends Config {
         @Comment("How often (in ticks) entity counts per chunk are rescanned.")
         @ValidatedInt.Restrict(min = 1, max = 1200)
         public int scanIntervalTicks = 20;
+
+        @Comment("""
+            Entity type ids that never count toward entityLimit, so they can't overload-freeze a chunk
+            (e.g. falling sand/gravel from a collapse, which settles by itself).
+            """)
+        public ArrayList<String> overloadIgnoredEntities = new ArrayList<String>(
+                List.of("minecraft:falling_block"));
+    }
+
+    @Comment("Hunger that grows with max health: more hunger bars and faster drain past 20 health.")
+    public HungerSettings hunger = new HungerSettings();
+
+    public static class HungerSettings extends ConfigSection {
+        @Comment("Give players with more max health extra hunger bars (20 food each).")
+        public boolean scaleWithHealth = true;
+
+        @Comment("Max health at which the second hunger bar is added.")
+        @ValidatedInt.Restrict(min = 21, max = 100_000)
+        public int firstExtraBarAt = 30;
+
+        @Comment("Every this much max health past firstExtraBarAt adds another hunger bar.")
+        @ValidatedInt.Restrict(min = 1, max = 100_000)
+        public int healthPerBar = 10;
+
+        @Comment("""
+            Food drains as many times faster as there are hunger bars (2 bars = 2x), so a full stomach lasts as long
+            as vanilla's but takes more food to fill.
+            """)
+        public boolean fasterDrain = true;
+
+        @Comment("""
+            With extra hunger bars, natural regeneration keeps healing while food is at least this (vanilla stops below
+            18, which on a big stomach left everything past the top few points useless for healing).
+            """)
+        @ValidatedInt.Restrict(min = 0, max = 100_000)
+        public int regenDownTo = 10;
     }
 
     @Comment("'/neoforge generate' pregeneration tuning. Applies to every running generation, read each time chunks are queued.")
@@ -275,6 +310,20 @@ public class MyConfig extends Config {
             """)
         @ValidatedInt.Restrict(min = 0, max = 4095)
         public int queueThreshold = 32;
+    }
+
+    @Comment("Autosave tuning. Only the periodic autosave is affected: '/save-all' and shutdown save everything at once, as before.")
+    public AutosaveSettings autosave = new AutosaveSettings();
+
+    public static class AutosaveSettings extends ConfigSection {
+        // Plain field, not Validated*: :server reads it and can't see fzzy_config's types.
+        @Comment("""
+            Milliseconds per tick, per dimension, spent writing the chunks an autosave found changed. The autosave
+            queues them instead of writing them all in one tick (which took up to 1.3 s with many players exploring).
+            At least one chunk is written per tick while any are queued. 0 = vanilla: write them all at once.
+            """)
+        @ValidatedInt.Restrict(min = 0, max = 50)
+        public int spreadMsPerTick = 2;
     }
 
     @Comment("Settings for Nether Storm behaviour")

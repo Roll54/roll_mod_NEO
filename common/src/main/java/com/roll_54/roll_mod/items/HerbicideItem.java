@@ -34,7 +34,9 @@ public class HerbicideItem extends Item {
             return InteractionResult.PASS; // not a crop — let the normal interaction proceed
         }
         if (level.isClientSide) {
-            return InteractionResult.PASS;
+            // Claim the click here too whenever the server will (HerbicideHelper.applyHerbicide's own checks): a PASS
+            // let AgriCraft's CropBlock run on the client and harvest the crop there, which the server then undid.
+            return HerbicideHelper.canApply(stack, crop) ? InteractionResult.SUCCESS : InteractionResult.PASS;
         }
         if (HerbicideHelper.applyHerbicide(stack, crop)) {
             if (crop.hasWeeds()) {

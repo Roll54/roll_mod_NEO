@@ -76,15 +76,16 @@ public final class HerbicideHelper {
         return 0;
     }
 
+    /** Whether {@link #applyHerbicide} would take {@code stack} on {@code crop}; changes nothing, safe on the client. */
+    public static boolean canApply(ItemStack stack, CropBlockEntity crop) {
+        return crop instanceof AgriHerbicide && stack.getOrDefault(ComponentsRegistry.HERBICIDE.get(), 1) > 0;
+    }
+
     public static boolean applyHerbicide(ItemStack stack, CropBlockEntity crop) {
-        if (!(crop instanceof AgriHerbicide herbicide)) {
+        if (!canApply(stack, crop)) {
             return false;
         }
-        int amount = stack.getOrDefault(ComponentsRegistry.HERBICIDE.get(), 1);
-        if (amount <= 0) {
-            return false;
-        }
-        herbicide.roll_mod$addHerbicide(amount);
+        ((AgriHerbicide) crop).roll_mod$addHerbicide(stack.getOrDefault(ComponentsRegistry.HERBICIDE.get(), 1));
         return true;
     }
 }

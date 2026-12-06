@@ -28,6 +28,11 @@ public final class CropBreedingSettings {
     /** Genes above this need N/P/K upkeep and fall back to it on an unsupplied harvest. */
     public static final int CEILING_UNSUPPLIED = CEILING_HERBICIDE;
 
+    /** Multiplies every plant's {@code spread_chance} (single-parent cloning), capped at 1. */
+    public static final double SPREAD_CHANCE_MULTIPLIER = 2.0;
+    /** Multiplies every mutation's {@code chance}, capped at 1. */
+    public static final double MUTATION_CHANCE_MULTIPLIER = 2.0;
+
     public static final int HERBICIDE_GATE = 1000;
     /** Also the species-mutation gate: both parents need this much. */
     public static final int MUTAGEN_GATE = 1000;

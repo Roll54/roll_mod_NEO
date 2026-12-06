@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import com.roll_54.roll_mod.minestar.hunger.HungerScaling;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.EventPriority;
@@ -27,7 +28,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The status rows above the hotbar as flat bars instead of icon rows: health one red bar (absorption as gold diagonal strips over it from the left, tinted while poisoned / withered / freezing), hunger one {@code #C4984C} bar, and armor,
+ * The status rows above the hotbar as flat bars instead of icon rows: health one red bar (absorption as gold diagonal strips over it from the left, tinted while poisoned / withered / freezing), hunger one {@code #C4984C} bar (gold strips while Farmer's Delight's Nourishment lasts), armor its bare number,
+ * health and hunger optionally in percent (hud.percentages), and armor,
  * air and mount health as matching bars — each in the slot its icons had, so other mods' rows still
  * stack above them ({@link Gui#leftHeight} / {@link Gui#rightHeight}).
  *
@@ -62,7 +64,27 @@ public final class StatusBars {
     private static final int MOUNT = 0xFFC05050;
     private static final int AIR = 0xFF5AA7E6;
 
+    /** Farmer's Delight's golden drumsticks over the food row; the hunger bar shows Nourishment itself. */
+    private static final ResourceLocation FD_NOURISHMENT_LAYER =
+            ResourceLocation.fromNamespaceAndPath("farmersdelight", "nourishment");
+    /** Farmer's Delight's Nourishment effect, looked up by id so FD stays optional; empty without FD. */
+    private static final java.util.function.Supplier<java.util.Optional<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>>> NOURISHMENT =
+            com.google.common.base.Suppliers.memoize(() -> net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT
+                    .getHolder(ResourceLocation.fromNamespaceAndPath("farmersdelight", "nourishment"))
+                    .map(h -> (net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>) h));
+
     private StatusBars() {}
+
+    /** Whether health and hunger read as a percentage (client config hud.percentages). */
+    private static boolean percentages() {
+        var config = com.roll_54.roll_mod.config.RollClientConfig.INSTANCE;
+        return config != null && config.hud != null && config.hud.percentages;
+    }
+
+    /** 85% — of {@code max}, rounded. */
+    private static String percent(float value, float max) {
+        return Math.round(100f * value / Math.max(max, 1f)) + "%";
+    }
 
     /** Whether the bars replace the vanilla rows (client config hud.statusBars); off, vanilla's own show. */
     static boolean enabled() {
@@ -83,7 +105,7 @@ public final class StatusBars {
             }
             return;
         }
-        if (REPLACED.contains(id) || "appleskin".equals(id.getNamespace())
+        if (REPLACED.contains(id) || "appleskin".equals(id.getNamespace()) || id.equals(FD_NOURISHMENT_LAYER)
                 || (id.equals(VanillaGuiLayers.CROSSHAIR) && FreeCursor.active())) {
             event.setCanceled(true);
         }
@@ -138,17 +160,10 @@ public final class StatusBars {
         } else {
             graphics.fill(left + 1, y + 1, left + 1 + healthW, y + HEIGHT - 1, healthColor);
         }
-        for (int c = 0; c < absorbW; c++) {
-            for (int r = 0; r < HEIGHT - 2; r++) {
-                // Two pixels of gold, two of gap, rising to the right.
-                if (Math.floorMod(c + r, 4) < 2) {
-                    int px = left + 1 + c, py = y + HEIGHT - 2 - r;
-                    graphics.fill(px, py, px + 1, py + 1, ABSORPTION);
-                }
-            }
-        }
-        label(graphics, mc, left, y, absorption > 0 ? number(health) + "+" + number(absorption) + "/" + number(max)
-                : number(health) + "/" + number(max));
+        stripes(graphics, left, y, absorbW, ABSORPTION);
+        // Absorption counts into the number (28/20, not 8+20/20); the hover still splits the two.
+        label(graphics, mc, left, y, percentages() ? percent(health + absorption, max)
+                : number(health + absorption) + "/" + number(max));
         hovers.add(new Hover(left, y, absorption > 0
                 ? List.of(Component.translatable("gui.roll_mod.bar.health", number(health), number(max)),
                         Component.translatable("gui.roll_mod.bar.absorption", number(absorption)).withStyle(ChatFormatting.GOLD))
@@ -159,7 +174,7 @@ public final class StatusBars {
         if (armor > 0) {
             int ay = graphics.guiHeight() - gui.leftHeight;
             bar(graphics, left, ay, Math.min(armor, 20) / 20f, ARMOR);
-            label(graphics, mc, left, ay, armor + "/20");
+            label(graphics, mc, left, ay, String.valueOf(armor));
             double toughness = player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
             hovers.add(new Hover(left, ay, toughness > 0
                     ? List.of(Component.translatable("gui.roll_mod.bar.armor", armor),
@@ -177,11 +192,20 @@ public final class StatusBars {
                     mount.getDisplayName(), number(mount.getHealth()), number(mount.getMaxHealth())))));
         } else {
             int food = player.getFoodData().getFoodLevel();
-            bar(graphics, right, ry, food / 20f, player.hasEffect(MobEffects.HUNGER) ? FOOD_HUNGER_EFFECT : FOOD);
-            label(graphics, mc, right, ry, food + "/20");
-            hovers.add(new Hover(right, ry, List.of(Component.translatable("gui.roll_mod.bar.hunger", food, 20),
-                    Component.translatable("gui.roll_mod.bar.saturation",
-                            number(player.getFoodData().getSaturationLevel())).withStyle(ChatFormatting.GRAY))));
+            int maxFood = HungerScaling.maxFood(player);
+            float fraction = Math.min(1f, food / (float) maxFood);
+            bar(graphics, right, ry, fraction, player.hasEffect(MobEffects.HUNGER) ? FOOD_HUNGER_EFFECT : FOOD);
+            // Farmer's Delight's Nourishment (hunger doesn't drain) as gold strips over the fill, as absorption on
+            // health; FD's own golden drumsticks are cancelled in onLayer.
+            boolean nourished = NOURISHMENT.get().map(player::hasEffect).orElse(false);
+            if (nourished) stripes(graphics, right, ry, Math.round((WIDTH - 2) * fraction), ABSORPTION);
+            label(graphics, mc, right, ry, percentages() ? percent(food, maxFood) : food + "/" + maxFood);
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.translatable("gui.roll_mod.bar.hunger", food, maxFood));
+            if (nourished) lines.add(Component.translatable("gui.roll_mod.bar.nourished").withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("gui.roll_mod.bar.saturation",
+                    number(player.getFoodData().getSaturationLevel())).withStyle(ChatFormatting.GRAY));
+            hovers.add(new Hover(right, ry, lines));
         }
         gui.rightHeight += ROW;
 
@@ -221,6 +245,18 @@ public final class StatusBars {
     private static void label(GuiGraphics graphics, Minecraft mc, int x, int y, String text) {
         int w = mc.font.width(text);
         graphics.drawString(mc.font, text, x + (WIDTH - w) / 2, y, 0xFFFFFFFF, true); // 1px higher than before, so the digits sit centred in the bar
+    }
+
+    /** Diagonal strips over a bar's first {@code width} inner pixels: two of colour, two of gap, rising to the right. */
+    private static void stripes(GuiGraphics graphics, int x, int y, int width, int color) {
+        for (int c = 0; c < width; c++) {
+            for (int r = 0; r < HEIGHT - 2; r++) {
+                if (Math.floorMod(c + r, 4) < 2) {
+                    int px = x + 1 + c, py = y + HEIGHT - 2 - r;
+                    graphics.fill(px, py, px + 1, py + 1, color);
+                }
+            }
+        }
     }
 
     private static void bar(GuiGraphics graphics, int x, int y, float fraction, int color) {

@@ -10,11 +10,13 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,7 +39,10 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -179,9 +184,10 @@ public final class ChunkFreezer {
         if (limit <= 0 && frozen == null) return;
         if (level.getGameTime() % cfg.scanIntervalTicks != 0) return;
 
+        Set<EntityType<?>> ignored = ignoredTypes();
         Long2IntOpenHashMap counts = new Long2IntOpenHashMap();
         for (Entity entity : level.getAllEntities()) {
-            if (entity instanceof ServerPlayer || entity.isRemoved()) continue;
+            if (entity instanceof ServerPlayer || entity.isRemoved() || ignored.contains(entity.getType())) continue;
             counts.addTo(entity.chunkPosition().toLong(), 1);
         }
 
@@ -207,6 +213,25 @@ public final class ChunkFreezer {
                 }
             }
         }
+    }
+
+    private static List<String> ignoredIds = List.of();
+    private static Set<EntityType<?>> ignoredTypes = Set.of();
+
+    /** {@code chunkGuard.overloadIgnoredEntities} resolved to types; re-resolved only when the config list changes. */
+    private static synchronized Set<EntityType<?>> ignoredTypes() {
+        List<String> ids = MyConfig.INSTANCE.chunkGuard.overloadIgnoredEntities;
+        if (!ids.equals(ignoredIds)) {
+            Set<EntityType<?>> types = new HashSet<>();
+            for (String id : ids) {
+                ResourceLocation key = ResourceLocation.tryParse(id);
+                if (key != null) BuiltInRegistries.ENTITY_TYPE.getOptional(key).ifPresent(types::add);
+                else LOGGER.warn("[roll_mod] chunkGuard.overloadIgnoredEntities: bad entity id '{}'", id);
+            }
+            ignoredIds = List.copyOf(ids);
+            ignoredTypes = Set.copyOf(types);
+        }
+        return ignoredTypes;
     }
 
     @SubscribeEvent
@@ -235,7 +260,8 @@ public final class ChunkFreezer {
         AABB box = new AABB(pos.getMinBlockX(), level.getMinBuildHeight(), pos.getMinBlockZ(),
                 pos.getMaxBlockX() + 1, level.getMaxBuildHeight(), pos.getMaxBlockZ() + 1);
         Map<EntityType<?>, Integer> byType = new HashMap<>();
-        for (Entity entity : level.getEntities((Entity) null, box, e -> !(e instanceof ServerPlayer))) {
+        Set<EntityType<?>> ignored = ignoredTypes();
+        for (Entity entity : level.getEntities((Entity) null, box, e -> !(e instanceof ServerPlayer) && !ignored.contains(e.getType()))) {
             byType.merge(entity.getType(), 1, Integer::sum);
         }
         Component mostly = byType.entrySet().stream()

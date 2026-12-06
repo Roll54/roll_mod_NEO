@@ -23,7 +23,9 @@ public class RollDataMapProvider extends DataMapProvider {
     protected void gather(HolderLookup.Provider provider){
 
         this.builder(NeoForgeDataMaps.COMPOSTABLES)
-                .add(ResourceLocation.parse("silentgear:netherwood_leaves"), new Compostable(0.25f), false);
+                .add(ResourceLocation.parse("silentgear:netherwood_leaves"), new Compostable(0.25f), false)
+                // Weed residue from herbicide and rakes (crops wiki §11.2); wheat's chance.
+                .add(ResourceLocation.parse("roll_mod:biomass"), new Compostable(0.65f), false);
         this.builder(NeoForgeDataMaps.FURNACE_FUELS) // роллятина з милого щось знав...
                 .add(ResourceLocation.parse("roll_mod:lignite_coal_dust"), new FurnaceFuel(1600), false);
 

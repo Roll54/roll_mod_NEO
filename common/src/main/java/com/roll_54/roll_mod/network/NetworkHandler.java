@@ -122,6 +122,11 @@ public class NetworkHandler {
                 HueriStatuePackets.Players::handle
         );
         registrar.playToClient(
+                com.roll_54.roll_mod.network.packet.CropOddsSettingsPacket.TYPE,
+                com.roll_54.roll_mod.network.packet.CropOddsSettingsPacket.STREAM_CODEC,
+                com.roll_54.roll_mod.network.packet.CropOddsSettingsPacket::handle
+        );
+        registrar.playToClient(
                 HueriStatueSeenPacket.TYPE,
                 HueriStatueSeenPacket.STREAM_CODEC,
                 HueriStatueSeenPacket::handle

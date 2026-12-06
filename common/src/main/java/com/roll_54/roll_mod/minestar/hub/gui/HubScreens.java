@@ -15,7 +15,7 @@ public final class HubScreens {
     }
 
     /**
-     * Screens the recipe browser stays off: the hub, the service block's (nothing there to look up) and every Crop
+     * Screens the recipe browser stays off: the hub (except its letter composer), the service block's (nothing there to look up) and every Crop
      * Manager tier's (its sidebars kept landing over the window).
      */
     public static boolean hidesRecipeBrowser(Object screen) {
@@ -23,7 +23,9 @@ public final class HubScreens {
         var ui = container.getMenu().getModularUI();
         // The ore scanner fills the screen with its own map and list: a recipe browser only covers them. (The Crop
         // Manager used to be here too; it shows the recipe browser again, its inputs are looked up there.)
-        return HubUI.isHub(ui)
+        // The hub keeps it only while the moderation tab shows the letter composer: its icon takes an item dragged
+        // from the recipe browser.
+        return (HubUI.isHub(ui) && !LetterComposer.isShown(ui))
                 || com.roll_54.roll_mod.economy.service.gui.ServiceUI.isService(ui)
                 || com.roll_54.roll_mod.items.electricItems.orescanner.gui.OreScannerUI.isOreScanner(ui);
     }

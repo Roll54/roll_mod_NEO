@@ -20,7 +20,8 @@ import java.util.function.IntUnaryOperator;
  * {@value CropBreedingSettings#CEILING_DEFAULT} by default, {@value CropBreedingSettings#CEILING_HERBICIDE}
  * with herbicide, {@value CropBreedingSettings#CEILING_NUTRIENTS} with N/P/K on top, and
  * {@value CropBreedingSettings#CEILING_MUTAGEN} with mutagen on top of that between two crops of the same
- * species. A species mutation needs mutagen on both parents and gives the child default genes.
+ * species. A mutation flagged {@code needs_mutagen} ({@link MutagenGated}) needs mutagen on both parents;
+ * any mutation gives the child default genes.
  *
  * <p>AgriCraft only has both parent crops in scope in {@code AgriCrossBreedEngine.doCombine}; the
  * mutators further down only see genomes. {@code AgriCrossBreedEngineMixin} therefore opens a
@@ -104,6 +105,17 @@ public final class CropBreeding {
         };
     }
 
+    /** A plant's clone chance after {@link CropBreedingSettings#SPREAD_CHANCE_MULTIPLIER}. */
+    public static double spreadChance(double configured) {
+        return Math.max(0, Math.min(1, configured * CropBreedingSettings.SPREAD_CHANCE_MULTIPLIER));
+    }
+
+    /** A mutation's chance after {@link CropBreedingSettings#MUTATION_CHANCE_MULTIPLIER}. */
+    public static double mutationChance(double configured) {
+        return Math.max(0, Math.min(1, configured * CropBreedingSettings.MUTATION_CHANCE_MULTIPLIER));
+    }
+
+    /** Whether {@code needs_mutagen} mutations may roll for this pair; unflagged ones always may. */
     public static boolean canMutate(AgriCrop parentA, AgriCrop parentB) {
         return mutagen(parentA) >= CropBreedingSettings.MUTAGEN_GATE
                 && mutagen(parentB) >= CropBreedingSettings.MUTAGEN_GATE;
