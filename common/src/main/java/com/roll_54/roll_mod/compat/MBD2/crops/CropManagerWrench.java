@@ -20,9 +20,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * A wrench on a Crop Manager's face makes it the machine's item side, as on an MI machine: the output is pushed out
- * there while the title bar's auto-extract button is on. Sneaking with the
- * wrench is left alone (MI's dismantling).
+ * A wrench on a Crop Manager works as on an MI machine, on the side MI's zones pick: sneaking, it makes that side the
+ * output (pushed out there while the title bar's auto-extract button is on); otherwise it turns the machine's front
+ * to it.
  */
 @EventBusSubscriber(modid = RollMod.MODID)
 public final class CropManagerWrench {
@@ -34,7 +34,7 @@ public final class CropManagerWrench {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getHand() != InteractionHand.MAIN_HAND || event.getEntity().isShiftKeyDown()) return;
+        if (event.getHand() != InteractionHand.MAIN_HAND) return;
         if (!event.getItemStack().is(WRENCHES)) return;
         BlockEntity blockEntity = event.getLevel().getBlockEntity(event.getPos());
         if (blockEntity == null) return;
@@ -48,13 +48,20 @@ public final class CropManagerWrench {
         // MI's zones: the middle of a face picks that face, an edge the face next to it (CropManagerWrenchOverlay).
         Direction face = aztech.modern_industrialization.machines.MachineOverlay.findHitSide(event.getHitVec());
         if (face == null) return;
-        for (var trait : machine.getAdditionalTraits()) {
-            if (trait instanceof CropHarvesterTrait harvester) {
-                harvester.setIoSide(face);
-                event.getEntity().displayClientMessage(Component.translatable("msg.roll_mod.crop_manager.io_side",
-                        Component.translatable("direction.roll_mod." + face.getName())).withStyle(ChatFormatting.GREEN), true);
-                return;
+        if (event.getEntity().isShiftKeyDown()) {
+            // As MI: sneaking, the wrench sets the output side.
+            for (var trait : machine.getAdditionalTraits()) {
+                if (trait instanceof CropHarvesterTrait harvester) {
+                    harvester.setIoSide(face);
+                    event.getEntity().displayClientMessage(Component.translatable("msg.roll_mod.crop_manager.io_side",
+                            Component.translatable("direction.roll_mod." + face.getName())).withStyle(ChatFormatting.GREEN), true);
+                    return;
+                }
             }
+        } else if (face.getAxis().isHorizontal() && machine.isFacingValid(face)) {
+            // As MI: otherwise it turns the machine's front to that side (sideways only — the Crop Manager scans the
+            // ground behind it).
+            machine.setFrontFacing(face);
         }
     }
 }
