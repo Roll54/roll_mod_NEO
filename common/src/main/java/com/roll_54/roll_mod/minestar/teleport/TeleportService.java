@@ -38,9 +38,15 @@ public final class TeleportService {
 
     /**
      * Starts the countdown. A second call for the same player replaces the first, so a player who
-     * clicks twice arrives once.
+     * clicks twice arrives once. A Prime player (and a wait of 0) arrives at once, with no countdown.
      */
     public static void schedule(ServerPlayer player, int warmupSeconds, Consumer<ServerPlayer> arrive) {
+        // Prime teleports at once, wherever to: no warm-up on any trip.
+        if (warmupSeconds <= 0 || isPrime(player)) {
+            PENDING.remove(player.getUUID());
+            arrive.accept(player);
+            return;
+        }
         PENDING.put(player.getUUID(),
                 new Pending(arrive, player.server.getTickCount() + warmupSeconds * 20L));
     }

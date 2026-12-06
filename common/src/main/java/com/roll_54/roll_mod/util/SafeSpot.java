@@ -92,6 +92,49 @@ public final class SafeSpot {
         return null;
     }
 
+    /**
+     * Where a player can stand on top of the column at {@code x, z} whose topmost motion-blocking block (leaves aside)
+     * is just under {@code top} — the chunk's own heightmap reading, so nothing is scanned: a few blocks are checked.
+     * Null when that top is water, lava, a cactus and the like.
+     */
+    public static @Nullable BlockPos onTop(ServerLevel level, int x, int z, int top) {
+        return inColumnFrom(level, x, z, top + 1, 4);
+    }
+
+    /**
+     * A Nether landing in the column at {@code x, z}: the highest floor between the lava sea and the roof with three
+     * blocks of air over it and no lava beside the feet or the head. Looser than {@link #safeInNether}, which wants
+     * eight blocks of headroom (a rocket's landing); a cave floor with room to stand is enough for a teleport.
+     */
+    public static @Nullable BlockPos inNetherColumn(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        int air = 0;
+        for (int y = NETHER_ROOF_FLOOR_MIN_Y - 1; y > NETHER_LAVA_SEA; y--) {
+            at.set(x, y, z);
+            BlockState state = level.getBlockState(at);
+            if (state.isAir()) {
+                air++;
+                continue;
+            }
+            if (air >= 3 && state.isFaceSturdy(level, at, Direction.UP) && !hurts(state)) {
+                BlockPos stand = at.above().immutable();
+                if (!lavaBeside(level, stand) && !lavaBeside(level, stand.above())) return stand;
+            }
+            air = 0;
+        }
+        return null;
+    }
+
+    /** The Nether's lava sea: floors at or below it are lava shores, not ground. */
+    private static final int NETHER_LAVA_SEA = 32;
+
+    private static boolean lavaBeside(ServerLevel level, BlockPos pos) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (!level.getFluidState(pos.relative(side)).isEmpty()) return true;
+        }
+        return false;
+    }
+
     /** Whether standing on this block is a slow way of dying. */
     private static boolean hurts(BlockState state) {
         return state.is(Blocks.MAGMA_BLOCK)

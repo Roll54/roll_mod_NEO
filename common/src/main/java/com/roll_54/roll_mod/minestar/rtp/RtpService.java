@@ -89,6 +89,12 @@ public final class RtpService {
 
     private static final Map<UUID, Search> SEARCHING = new ConcurrentHashMap<>();
 
+    /** Where the End's outer islands begin, out past the void around the main island. */
+    private static final int END_OUTER = 1100;
+    /** The main End island's ring the player may land on: off the exit portal and the obsidian platform, short of its edge. */
+    private static final int END_ISLAND_MIN = 20;
+    private static final int END_ISLAND_MAX = 90;
+
     private RtpService() {}
 
     /* -------------------------------------------- request ------------------------------------------- */
@@ -191,8 +197,9 @@ public final class RtpService {
                         continue;
                     }
                 } else {
-                    BlockPos found = SafeSpot.inColumnFrom(level, pending.x(), pending.z(),
-                            pending.surface() + 4, SURFACE_DEPTH);
+                    // The whole chunk, nearest column first, not only the one picked: a chunk with nowhere to stand
+                    // anywhere in it is rare, so a loaded chunk almost always ends the search.
+                    BlockPos found = inChunk(level, chunk, pending);
                     if (found != null) {
                         SEARCHING.remove(id);
                         arrive(player, level, found);
@@ -228,6 +235,45 @@ public final class RtpService {
             }
             SEARCHING.replace(id, new Search(search.level(), left));
         }
+    }
+
+    /**
+     * The nearest standable spot to {@code column} anywhere in its (loaded) chunk. On the surface each column costs a
+     * heightmap read and a few blocks; in the Nether, whose heightmap only finds the roof, each column is walked from
+     * under the roof down to the lava sea.
+     */
+    private static BlockPos inChunk(ServerLevel level, net.minecraft.world.level.chunk.LevelChunk chunk, Column column) {
+        boolean nether = level.dimension() == Level.NETHER;
+        int baseX = chunk.getPos().getMinBlockX();
+        int baseZ = chunk.getPos().getMinBlockZ();
+        for (int[] offset : CHUNK_ORDER) {
+            int lx = Math.floorMod(column.x() - baseX + offset[0], 16);
+            int lz = Math.floorMod(column.z() - baseZ + offset[1], 16);
+            int x = baseX + lx;
+            int z = baseZ + lz;
+            BlockPos found;
+            if (nether) {
+                found = SafeSpot.inNetherColumn(level, x, z);
+            } else {
+                int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz);
+                if (top <= level.getMinBuildHeight() + 1) continue; // the End's void, or an empty column
+                found = SafeSpot.onTop(level, x, z, top);
+                // Under leaves or a tree top: the ground a little lower down.
+                if (found == null) found = SafeSpot.inColumnFrom(level, x, z, top, SURFACE_DEPTH);
+            }
+            if (found != null && level.getWorldBorder().isWithinBounds(found.getX(), found.getZ(), -BORDER_MARGIN)) return found;
+        }
+        return null;
+    }
+
+    /** Every offset in a chunk's width, nearest first: the order {@link #inChunk} tries its columns in. */
+    private static final int[][] CHUNK_ORDER = chunkOrder();
+
+    private static int[][] chunkOrder() {
+        java.util.List<int[]> offsets = new ArrayList<>();
+        for (int dx = -8; dx < 8; dx++) for (int dz = -8; dz < 8; dz++) offsets.add(new int[]{dx, dz});
+        offsets.sort(java.util.Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1]));
+        return offsets.toArray(new int[0][]);
     }
 
     /** A column that passed every no-chunk test and is worth the cost of loading its chunk. */
@@ -269,6 +315,17 @@ public final class RtpService {
 
         int max = (int) Math.min(Math.max(1, config.maxRadius.get()), room);
         int min = Math.min(Math.max(0, config.minRadius.get()), max - 1);
+        if (level.dimension() == Level.END) {
+            // Between the main island and the outer islands lies a ring of void about a thousand blocks wide: a spot
+            // in it is never land. The outer islands when there is room for them, else the main island.
+            if (max > END_OUTER + 64) {
+                min = Math.max(min, END_OUTER);
+            } else {
+                min = END_ISLAND_MIN;
+                max = Math.min(max, END_ISLAND_MAX);
+                if (max <= min) return null;
+            }
+        }
 
         ThreadLocalRandom random = ThreadLocalRandom.current();
         double radius = min + (max - min) * Math.sqrt(random.nextDouble());
@@ -296,10 +353,13 @@ public final class RtpService {
             return null;
         }
 
+        // The Nether's surface reading is its roof: nothing to learn from it, and the chunk scan walks under the roof.
+        if (level.dimension() == Level.NETHER) return new Column(x, z, 0);
+
         int surface = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, randomState);
+        // The void (the End between islands, a void world).
         if (surface <= level.getMinBuildHeight() + 8) return null;
-        // Nether has no meaningful sea level, and its surface reading is the roof, so skip the test.
-        if (level.dimension() != Level.NETHER && surface < level.getSeaLevel() + 2) return null;
+        if (level.dimension() == Level.OVERWORLD && surface < level.getSeaLevel() + 2) return null;
 
         return new Column(x, z, surface);
     }
