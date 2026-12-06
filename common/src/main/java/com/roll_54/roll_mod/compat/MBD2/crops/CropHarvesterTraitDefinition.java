@@ -338,8 +338,9 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
     /** MI's own marks for a machine's output side, from the block atlas. */
     private static final net.minecraft.resources.ResourceLocation OUTPUT_OVERLAY =
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modern_industrialization", "block/overlays/output");
+    /** MI's orange ring over the output mark while items are pushed out there (its item auto-extract). */
     private static final net.minecraft.resources.ResourceLocation OUTPUT_ITEM_OVERLAY =
-            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modern_industrialization", "block/overlays/output_item");
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modern_industrialization", "block/overlays/item_auto");
 
     /** Lazily built so the class is never loaded on a dedicated server. */
     @Nullable
@@ -442,7 +443,8 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
                                 MultiBufferSource buffer, int overlay) {
             if (!harvester.isIoSideSet() && !harvester.isAutoExtract()) return;
             Direction side = harvester.ioSide();
-            int light = blockEntity.getLevel() == null ? 0xF000F0
+            // Lit like the face it lies on, as MI's marks are (they are part of MI's block model).
+            int light = blockEntity.getLevel() == null ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT
                     : net.minecraft.client.renderer.LevelRenderer.getLightColor(blockEntity.getLevel(),
                             blockEntity.getBlockPos().relative(side));
             com.mojang.blaze3d.vertex.VertexConsumer consumer = buffer.getBuffer(
