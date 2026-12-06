@@ -30,6 +30,7 @@ public final class MinPriceEvents {
   @SubscribeEvent
   public static void onServerStarted(ServerStartedEvent event) {
     started = true;
+    MinPriceService.logNextBuild(true);
     MinPriceService.rebuild(event.getServer());
   }
 
@@ -38,6 +39,7 @@ public final class MinPriceEvents {
     if (!started || event.getUpdateCause() != TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) return;
     MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
     // Queued, so the build reads the recipe manager once the reload has fully finished.
+    MinPriceService.logNextBuild(false);
     if (server != null) server.execute(() -> MinPriceService.rebuild(server));
   }
 

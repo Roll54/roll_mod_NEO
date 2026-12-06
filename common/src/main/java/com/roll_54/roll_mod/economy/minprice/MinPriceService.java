@@ -37,6 +37,22 @@ public final class MinPriceService {
 
   private static final AtomicInteger GENERATION = new AtomicInteger();
 
+  /**
+   * Whether the next finished build logs its summary at INFO. True for the first build of a server and after a data
+   * reload; every price edit rebuilds the table too, and those summaries go to DEBUG so setting prices does not fill
+   * the log. Recipe problems are logged once each per server (see {@link #LOGGED_PROBLEMS}).
+   */
+  private static volatile boolean verboseNext = true;
+
+  /** Recipe problems already written to the log on this server; a rebuild repeats only new ones. */
+  private static final Set<String> LOGGED_PROBLEMS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+  /** The next build logs its summary at INFO again; called on server start and data reload. */
+  public static void logNextBuild(boolean clearProblems) {
+    verboseNext = true;
+    if (clearProblems) LOGGED_PROBLEMS.clear();
+  }
+
   /** How deep shulker boxes inside bundles inside shulker boxes are looked into. */
   private static final int CONTENTS_DEPTH = 4;
 
@@ -109,8 +125,13 @@ public final class MinPriceService {
                   if (generation != GENERATION.get() || !enabled()) return; // overtaken
                   table = done;
                   PacketDistributor.sendToAllPlayers(done.clientPacket());
-                  RecipeSnapshot.logProblems(snapshot.problems());
-                  LOGGER.info(
+                  for (String problem : snapshot.problems()) {
+                    if (LOGGED_PROBLEMS.add(problem)) LOGGER.warn("[MinPrice] {}", problem);
+                  }
+                  boolean verbose = verboseNext;
+                  verboseNext = false;
+                  org.slf4j.event.Level level = verbose ? org.slf4j.event.Level.INFO : org.slf4j.event.Level.DEBUG;
+                  LOGGER.atLevel(level).log(
                       "[MinPrice] {} prices from {} recipes in {} ms (snapshot {} ms on the server"
                           + " thread); {} cut from cycles, {} unresolved",
                       done.entries().size(),
@@ -119,9 +140,11 @@ public final class MinPriceService {
                       snapped - start,
                       done.cycles().size(),
                       done.unresolved().size());
-                  LOGGER.info("[MinPrice] adapted: {}", RecipeSnapshot.summary(snapshot.adaptedByType()));
-                  if (!snapshot.skippedByType().isEmpty()) {
-                    LOGGER.info("[MinPrice] skipped: {}", RecipeSnapshot.summary(snapshot.skippedByType()));
+                  if (verbose || LOGGER.isDebugEnabled()) {
+                    LOGGER.atLevel(level).log("[MinPrice] adapted: {}", RecipeSnapshot.summary(snapshot.adaptedByType()));
+                    if (!snapshot.skippedByType().isEmpty()) {
+                      LOGGER.atLevel(level).log("[MinPrice] skipped: {}", RecipeSnapshot.summary(snapshot.skippedByType()));
+                    }
                   }
                 }));
     return built;
