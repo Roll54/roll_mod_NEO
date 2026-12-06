@@ -299,6 +299,12 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
 
     // ── Working-area preview (magenta box) ───────────────────────────────
 
+    /** MI's own marks for a machine's output side, from the block atlas. */
+    private static final net.minecraft.resources.ResourceLocation OUTPUT_OVERLAY =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modern_industrialization", "block/overlays/output");
+    private static final net.minecraft.resources.ResourceLocation OUTPUT_ITEM_OVERLAY =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("modern_industrialization", "block/overlays/output_item");
+
     /** Lazily built so the class is never loaded on a dedicated server. */
     @Nullable
     private IRenderer areaRenderer;
@@ -362,7 +368,9 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
         @Override
         public void render(BlockEntity blockEntity, float partialTicks, PoseStack poseStack,
                            MultiBufferSource buffer, int light, int overlay) {
-            CropHarvesterTrait harvester = harvesterOf(blockEntity);
+            CropHarvesterTrait any = traitOf(blockEntity);
+            if (any != null) drawIoSide(any, blockEntity, poseStack, buffer, overlay);
+            CropHarvesterTrait harvester = any != null && any.isRenderBoundingBox() ? any : null;
             if (harvester == null) {
                 return;
             }
@@ -390,15 +398,64 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
                     minX, minY, minZ, maxX, maxY, maxZ, 1f, 0f, 1f, 1f);
         }
 
+        /**
+         * MI's output marks on the item side picked with a wrench: the arrow frame, and the item one over it while
+         * items move there (pushed out or pulled in).
+         */
+        private void drawIoSide(CropHarvesterTrait harvester, BlockEntity blockEntity, PoseStack poseStack,
+                                MultiBufferSource buffer, int overlay) {
+            if (!harvester.isIoSideSet() && !harvester.isAutoExtract() && !harvester.isAutoInsert()) return;
+            Direction side = harvester.ioSide();
+            int light = blockEntity.getLevel() == null ? 0xF000F0
+                    : net.minecraft.client.renderer.LevelRenderer.getLightColor(blockEntity.getLevel(),
+                            blockEntity.getBlockPos().relative(side));
+            com.mojang.blaze3d.vertex.VertexConsumer consumer = buffer.getBuffer(
+                    net.minecraft.client.renderer.RenderType.entityCutout(
+                            net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS));
+            drawFace(poseStack, consumer, side, OUTPUT_OVERLAY, light, overlay, 0.001f);
+            if (harvester.isAutoExtract() || harvester.isAutoInsert()) {
+                drawFace(poseStack, consumer, side, OUTPUT_ITEM_OVERLAY, light, overlay, 0.002f);
+            }
+        }
+
+        /** One block-atlas sprite over the whole of the block's {@code side}, pushed out by {@code lift}. */
+        private void drawFace(PoseStack poseStack, com.mojang.blaze3d.vertex.VertexConsumer consumer, Direction side,
+                              net.minecraft.resources.ResourceLocation texture, int light, int overlay, float lift) {
+            net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = net.minecraft.client.Minecraft.getInstance()
+                    .getTextureAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS).apply(texture);
+            PoseStack.Pose pose = poseStack.last();
+            float nx = side.getStepX(), ny = side.getStepY(), nz = side.getStepZ();
+            // The face's four corners, counter-clockwise seen from outside.
+            float[][] corners = switch (side) {
+                case DOWN -> new float[][]{{0, 0, 1}, {0, 0, 0}, {1, 0, 0}, {1, 0, 1}};
+                case UP -> new float[][]{{0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}};
+                case NORTH -> new float[][]{{1, 1, 0}, {1, 0, 0}, {0, 0, 0}, {0, 1, 0}};
+                case SOUTH -> new float[][]{{0, 1, 1}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}};
+                case WEST -> new float[][]{{0, 1, 0}, {0, 0, 0}, {0, 0, 1}, {0, 1, 1}};
+                case EAST -> new float[][]{{1, 1, 1}, {1, 0, 1}, {1, 0, 0}, {1, 1, 0}};
+            };
+            float[][] uv = {{sprite.getU0(), sprite.getV0()}, {sprite.getU0(), sprite.getV1()},
+                    {sprite.getU1(), sprite.getV1()}, {sprite.getU1(), sprite.getV0()}};
+            for (int i = 0; i < 4; i++) {
+                float[] c = corners[i];
+                consumer.addVertex(pose, c[0] + nx * lift, c[1] + ny * lift, c[2] + nz * lift)
+                        .setColor(255, 255, 255, 255)
+                        .setUv(uv[i][0], uv[i][1])
+                        .setOverlay(overlay)
+                        .setLight(light)
+                        .setNormal(pose, nx, ny, nz);
+            }
+        }
+
         @Nullable
-        private CropHarvesterTrait harvesterOf(BlockEntity blockEntity) {
-            CropHarvesterTrait harvester = IMachine.ofMachine(blockEntity)
+        private CropHarvesterTrait traitOf(BlockEntity blockEntity) {
+            return IMachine.ofMachine(blockEntity)
                     .filter(MBDMachine.class::isInstance)
                     .map(MBDMachine.class::cast)
                     .map(machine -> machine.getTraitByName(CropHarvesterTrait.class, getName()))
                     .orElse(null);
-            return harvester != null && harvester.isRenderBoundingBox() ? harvester : null;
         }
+
     }
 
     @Override

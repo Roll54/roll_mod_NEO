@@ -459,6 +459,11 @@ public class CropHarvesterTrait extends Trait {
         return getMachine().getFrontFacing().orElse(Direction.NORTH);
     }
 
+    /** Whether a wrench has picked the item side; until then nothing marks it on the block. */
+    public boolean isIoSideSet() {
+        return ioSide >= 0;
+    }
+
     public void setIoSide(Direction side) {
         this.ioSide = side.ordinal();
     }
