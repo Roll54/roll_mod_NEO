@@ -65,9 +65,10 @@ run out is dropped the moment anything asks about it — there is no sweeper and
 
 ## Warnings
 
-`warns.json` never shrinks on its own. Warnings do not expire and are not reset by the ban they
-trigger: the third warning, and every warning after it, earns a day's ban. Clearing someone's
-history is a deliberate operator act — `/rollmod admin warn clear <player>`, or editing the file.
+Warnings do not expire with time. Every warning mutes the player for a minute; a second warning within five
+minutes mutes them for an hour instead. The third warning earns a day's ban, and that ban clears the player's
+warnings, so they return with a clean count. Otherwise only an operator clears them —
+`/rollmod admin warn clear <player>`, the "Clear warns" button on the hub's moderation tab, or editing the file.
 
 ## Whitelist
 

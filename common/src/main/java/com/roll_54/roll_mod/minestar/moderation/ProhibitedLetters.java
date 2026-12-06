@@ -21,7 +21,8 @@ import java.util.Set;
  *
  * <p>Covers every way a player talks: the channel commands the chat buttons send ({@code /gc},
  * {@code /lc}, {@code /fc}, {@code /tc}), private and emote commands ({@link #CHAT_COMMANDS}), and
- * plain chat. The commands are caught on {@link CommandEvent}, before they run, so a blocked
+ * plain chat. A {@code /lc} message with no other player within the Local radius reaches nobody, so it is let
+ * through without a warning. The commands are caught on {@link CommandEvent}, before they run, so a blocked
  * {@code /gc} never posts its own chat event and is warned for once.
  */
 @EventBusSubscriber(modid = RollMod.MODID)
@@ -60,6 +61,9 @@ public final class ProhibitedLetters {
 
         OptionalInt letter = find(input.substring(space + 1));
         if (letter.isEmpty()) return;
+        // A Local message nobody is near enough to read is not "in a public chat": no warning, and it goes on to
+        // /lc, which only tells the sender that nobody heard it.
+        if (root.equals("lc") && !com.roll_54.roll_mod.minestar.chat.ChatChannels.anyoneHearsLocal(player)) return;
         event.setCanceled(true);
         punish(player, letter.getAsInt(), "/" + root);
     }

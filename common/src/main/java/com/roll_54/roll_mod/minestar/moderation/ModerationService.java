@@ -30,6 +30,18 @@ public final class ModerationService {
     /** What that ban costs. */
     public static final long AUTO_BAN_MILLIS = 24L * 60L * 60L * 1000L;
 
+    /** Two warnings within this window earn {@link #QUICK_WARNS_MUTE_MILLIS} of mute. */
+    public static final long QUICK_WARNS_WINDOW_MILLIS = 5L * 60L * 1000L;
+
+    /** How many warnings inside {@link #QUICK_WARNS_WINDOW_MILLIS} it takes. */
+    public static final int QUICK_WARNS = 2;
+
+    /** The mute that costs. */
+    public static final long QUICK_WARNS_MUTE_MILLIS = 60L * 60L * 1000L;
+
+    /** Every warning that earns neither a ban nor the hour's mute still mutes for this long. */
+    public static final long WARN_MUTE_MILLIS = 60L * 1000L;
+
     private ModerationService() {}
 
     /* --------------------------------------------- mute --------------------------------------------- */
@@ -37,9 +49,13 @@ public final class ModerationService {
     /** Mutes for {@code millis}, or indefinitely when {@code millis <= 0}. */
     public static void mute(ServerPlayer moderator, ServerPlayer target, long millis,
                             String rule, String note) {
+        mute(moderator.getGameProfile().getName(), target, millis, rule, note);
+    }
+
+    /** {@link #mute(ServerPlayer, ServerPlayer, long, String, String)} credited to {@code actor}, as "server". */
+    public static void mute(String actor, ServerPlayer target, long millis, String rule, String note) {
         long until = millis <= 0L ? 0L : System.currentTimeMillis() + millis;
-        MuteStore.mute(target.getUUID(), until, moderator.getGameProfile().getName(),
-                reasonOf(rule, note));
+        MuteStore.mute(target.getUUID(), until, actor, reasonOf(rule, note));
 
         String duration = until == 0L
                 ? Component.translatable("msg.roll_mod.mute.forever").getString()
@@ -49,12 +65,12 @@ public final class ModerationService {
         cite(target, rule);
         ModerationStatus.sendTo(target);
 
-        ModerationLog.append(moderator.getGameProfile().getName(), "muted",
+        ModerationLog.append(actor, "muted",
                 target.getGameProfile().getName(), reasonOf(rule, note) + " for " + duration);
-        announce(target.server, moderator.getGameProfile().getName(), "msg.roll_mod.moderation.announce.muted",
+        announce(target.server, actor, "msg.roll_mod.moderation.announce.muted",
                 target.getGameProfile().getName(), duration);
         PunishmentLetters.send(target.server, target.getUUID(), PunishmentLetters.Kind.MUTE,
-                moderator.getGameProfile().getName(), millis, rule, note, 0);
+                actor, millis, rule, note, 0);
     }
 
     public static boolean unmute(ServerPlayer moderator, UUID target, String targetName) {
@@ -69,10 +85,11 @@ public final class ModerationService {
     /**
      * Records a warning and returns the player's new total.
      *
-     * <p>This is where the server's three-strike rule lives. The third warning and <em>every</em>
-     * warning after it earns a day's ban — warnings never expire and are never reset by the ban
-     * they trigger, so a fourth warning bans again. {@link WarnStore} deliberately has no way to
-     * drop one; only an operator clearing them by hand can.
+     * <p>This is where the server's three-strike rule lives. The third warning earns a day's ban, and that ban clears
+     * the player's warnings, so they come back with a clean count. Warnings do not expire on their own otherwise.
+     *
+     * <p>Every warning is also shown across the target's screen and mutes them for a minute; a second warning within
+     * five minutes mutes them for an hour instead.
      */
     public static int warn(ServerPlayer moderator, ServerPlayer target, String rule, String note) {
         return warn(moderator.getGameProfile().getName(), target, rule, note);
@@ -91,6 +108,7 @@ public final class ModerationService {
         target.sendSystemMessage(Component.translatable("msg.roll_mod.moderation.warned", count)
                 .withStyle(ChatFormatting.RED));
         cite(target, rule);
+        showWarnTitle(target, count, rule);
         ModerationStatus.sendTo(target);
 
         ModerationLog.append(actor, "warned", targetName,
@@ -105,8 +123,67 @@ public final class ModerationService {
             // ban they did not choose to issue.
             ban(target.server, "server", target.getUUID(), targetName, AUTO_BAN_MILLIS, rule,
                     "auto: warning #" + count);
+            // The ban settles the warnings: the player comes back with a clean count.
+            clearWarns(target.server, "server", target.getUUID(), targetName);
+        } else if (recentWarns(target.getUUID()) >= QUICK_WARNS) {
+            warnMute(actor, target, rule, QUICK_WARNS_MUTE_MILLIS,
+                    "auto: " + QUICK_WARNS + " warnings within " + Durations.format(QUICK_WARNS_WINDOW_MILLIS));
+        } else {
+            warnMute(actor, target, rule, WARN_MUTE_MILLIS, "auto: warning #" + count);
         }
         return count;
+    }
+
+    /**
+     * The warning across the whole screen: a red title with the warning's number, the cited rule (when there is one)
+     * underneath, and a sound so it is not missed while looking away.
+     */
+    private static void showWarnTitle(ServerPlayer target, int count, String rule) {
+        Component title = Component.translatable("msg.roll_mod.moderation.warnTitle")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        Component subtitle = rule == null || rule.isBlank()
+                ? Component.translatable("msg.roll_mod.moderation.warnSubtitle", count).withStyle(ChatFormatting.GOLD)
+                : Component.translatable("msg.roll_mod.moderation.warnSubtitleRule", count, RulesStore.label(rule))
+                        .withStyle(ChatFormatting.GOLD);
+        target.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10, 100, 20));
+        target.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(subtitle));
+        target.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(title));
+        target.playNotifySound(net.minecraft.sounds.SoundEvents.ELDER_GUARDIAN_CURSE,
+                net.minecraft.sounds.SoundSource.MASTER, 1.0f, 1.0f);
+    }
+
+    /** How many of the player's warnings fall within the last {@link #QUICK_WARNS_WINDOW_MILLIS}. */
+    private static int recentWarns(UUID player) {
+        long since = System.currentTimeMillis() - QUICK_WARNS_WINDOW_MILLIS;
+        int recent = 0;
+        for (WarnStore.Warn warn : WarnStore.warns(player)) {
+            if (warn.at() >= since) recent++;
+        }
+        return recent;
+    }
+
+    /**
+     * The automatic mute a warning brings: a minute for any warning, an hour for the second within five minutes;
+     * credited to "server" since nobody chose it. A mute that already runs longer (or forever) is left alone, so this
+     * never shortens one a moderator gave.
+     */
+    private static void warnMute(String actor, ServerPlayer target, String rule, long millis, String why) {
+        MuteStore.Mute current = MuteStore.mute(target.getUUID());
+        long until = System.currentTimeMillis() + millis;
+        if (current != null && (current.until() == 0L || current.until() >= until)) return;
+        mute("server", target, millis, rule, why + " (warned by " + actor + ")");
+    }
+
+    /**
+     * Wipes every warning of a player, online or not; their new count shows at once if they are here. Returns how many
+     * were cleared. Only a moderator does this, by hand: warnings never go on their own (see {@link WarnStore}).
+     */
+    public static int clearWarns(MinecraftServer server, String actor, UUID target, String targetName) {
+        int cleared = WarnStore.clear(target);
+        if (cleared == 0) return 0;
+        ModerationStatus.sendTo(server, target);
+        ModerationLog.append(actor, "cleared warnings for", targetName, cleared + " removed");
+        return cleared;
     }
 
     /* ---------------------------------------------- ban --------------------------------------------- */

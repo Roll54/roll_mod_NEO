@@ -18,12 +18,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Kept in {@code minestar/warns.json} beside the mutes, so a warning can be read — or taken back
  * — by editing a file when nobody with the command is online.
  *
- * <p><b>Warnings never expire and never reset.</b> That is a deliberate server rule, not an
- * oversight, and it is enforced by what this class does <em>not</em> have: {@link Warn} carries no
- * {@code expired(now)} and this class carries no sweeper, so there is no code path that could drop
- * one. {@link #count} is simply how many are on file. The third warning, and every warning after
- * it, earns a day's ban — see {@code ModerationService.warn}, which owns that rule; this class only
- * remembers.
+ * <p><b>Warnings never expire with time.</b> {@link Warn} carries no {@code expired(now)} and this class
+ * carries no sweeper. They are cleared only by a moderator, or by the day's ban the third warning earns, which
+ * clears them so the player returns with a clean count — see {@code ModerationService.warn}, which owns that rule;
+ * this class only remembers.
  *
  * <p>The player's last known name is stored alongside, so the moderation list can show a warned
  * player who is offline without a profile lookup.

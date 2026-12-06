@@ -15,6 +15,21 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class ChatChannels {
 
+    /** How far the Local channel carries, in blocks (same dimension only). */
+    public static final double LOCAL_RADIUS = 100.0;
+
+    /** Whether any other player is within {@link #LOCAL_RADIUS} of {@code sender}, i.e. a Local message is heard. */
+    public static boolean anyoneHearsLocal(net.minecraft.server.level.ServerPlayer sender) {
+        double max = LOCAL_RADIUS * LOCAL_RADIUS;
+        for (net.minecraft.server.level.ServerPlayer player : sender.server.getPlayerList().getPlayers()) {
+            if (player != sender && player.level().dimension().equals(sender.level().dimension())
+                    && player.distanceToSqr(sender) <= max) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private ChatChannels() {}
 
     public static void deliver(ServerPlayer to, ChatChannel channel, Component message) {

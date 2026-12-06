@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
 @EventBusSubscriber(modid = RollModServer.MODID)
 public class ChatHandler {
 
-    private static final double LOCAL_RADIUS = 100.0;
+    private static final double LOCAL_RADIUS = com.roll_54.roll_mod.minestar.chat.ChatChannels.LOCAL_RADIUS;
     private static final double LOCAL_RADIUS_SQUARED = LOCAL_RADIUS * LOCAL_RADIUS;
 
     /** The chat event {@code /gc} is posting right now, which the plain-chat lock must let through. */

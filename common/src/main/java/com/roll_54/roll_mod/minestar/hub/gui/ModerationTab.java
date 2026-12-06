@@ -925,6 +925,15 @@ public final class ModerationTab {
             } else {
                 actions.addChild(action("gui.roll_mod.hub.moderation.ban.button", () -> ban.open(row)));
             }
+            // Clearing warnings undoes the three-strike count, so it sits with ban (canBan) and asks first.
+            if (row.warns() > 0) {
+                actions.addChild(action("gui.roll_mod.hub.moderation.clearWarns", () ->
+                        ban.confirmer.ask(Component.translatable("gui.roll_mod.hub.confirm.clearWarns",
+                                        row.name(), row.warns()),
+                                Component.translatable("gui.roll_mod.hub.confirm.clearWarns.button"),
+                                () -> PacketDistributor.sendToServer(ModerationActionPacket.of(
+                                        Action.CLEAR_WARNS, row.id(), 0L, "", "")))));
+            }
         }
         detail.addChild(actions);
     }
