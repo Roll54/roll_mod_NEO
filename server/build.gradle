@@ -91,6 +91,13 @@ dependencies {
     // handler signature. Provided at runtime by the common_storage_lib mod, so not bundled.
     compileOnly "earth.terrarium.common_storage_lib:common-storage-lib-neoforge-1.21.1:${common_storage_lib_version}"
 
+    // compileOnly: compat/kubejs (Brewin' and Chewin' recipe schemas) compiles against KubeJS, Rhino and
+    // B&C; the server provides them as mods, and kubejs.plugins.txt loads the plugin only with KubeJS present.
+    // Same files as :common's.
+    compileOnly "curse.maven:kubejs-238086:7143884"
+    compileOnly "curse.maven:rhino-416294:7104526"
+    compileOnly "curse.maven:brewin-and-chewin-637808:8309583"
+
     // DimThreads (Minestar fork, built from ../dimthreads): ticks dimensions in parallel and carries the thread-safety
     // fixes for MI, EI, Tesseract, AE2, Advanced AE, Ad Astra and Multiblocked2. A required dependency of this jar
     // (neoforge.mods.toml); compiled against for its API (crash/DimThreadsGuard) and loaded by the dev server runs.

@@ -60,12 +60,16 @@ public final class GreenhouseUI {
     private static final int INVENTORY_X = 8;
     private static final int INVENTORY_Y = INFO_Y + GrowerTraitDefinition.HEIGHT + 6;
 
+    public static final String ROOT_ID = "roll_mod_ev_greenhouse";
+
     private GreenhouseUI() {}
 
     public static UITemplate template(ItemSlotCapabilityTraitDefinition seed, ItemSlotCapabilityTraitDefinition soil,
                                       ItemSlotCapabilityTraitDefinition output, FluidTankCapabilityTraitDefinition npk,
                                       GrowerTraitDefinition grower) {
         UIElement root = VendorUIHelper.styledPanel(PANEL_WIDTH, PANEL_HEIGHT);
+        // Marks the window for recipe viewers (LdlibScreenBounds): TEI lays its item list out around it, not over it.
+        root.setId(ROOT_ID);
         root.layout(l -> l.paddingAll(0));
 
         Label title = new Label();

@@ -580,7 +580,8 @@ in `CropBlockEntityMixin`), and the Weed Manager / Crop Managers skip it.
   `burn = random(1..5) × max(1, 11 − Resistance)` — higher Resistance makes herbicide last longer.
 - **Herbicide items** (`HerbicideItem`, tag `roll_mod:herbicides`): right-click a crop to add the item's
   `roll_mod:herbicide` component value to `herbicideAmount`, remove any weed (dropping biomass) and consume one
-  item.
+  item. The click is claimed on both sides (`onItemUseFirst`; the client mirrors the server's check via
+  `HerbicideHelper.canApply`), so AgriCraft never harvests the crop on the client only.
 
   | Item | Amount |
   |---|---|
@@ -590,6 +591,7 @@ in `CropBlockEntityMixin`), and the Weed Manager / Crop Managers skip it.
   | `roll_mod:herbicide_tier_3` | 4000 |
 - **Rakes** (`RakeItemMixin`): AgriCraft's `rakeCrop` does the raking (§6); roll_mod adds **`roll_mod:biomass`** when
   a weed is fully removed: `ceil(growth% × 6)`, clamped 1–6 (`HerbicideHelper`), server-side, on every rake path.
+  Biomass is compostable (65 %, like wheat; `neoforge:compostables` data map).
   The item path (`RakeItem.useOn`: sneaking, off hand, automation) rakes on the server only — upstream still rakes
   there on both sides and the weed comes back after the client's predicted removal.
 - Magnifying-glass tooltip shows `Herbicide: N` (`message.roll_mod.magnifying.herbicide`) on every planted crop and
@@ -600,6 +602,8 @@ in `CropBlockEntityMixin`), and the Weed Manager / Crop Managers skip it.
   Like every roll_mod fluid (`FluidRegistry`, registered MI-style from one colour), the fluid, its block and its
   bucket are named in that colour.
 - Herbicide also gates gene ceilings: ≥ 1000 on both parents when they breed (§11.7).
+  Every herbicide item and liquid-herbicide bucket says so in its tooltip: "Lets bred crops reach 10 in every
+  stat (both parents 1000+ herbicide)" (`HerbicideTooltip`, client).
 
 ### 11.3 Machines
 | Machine | Area | Work | Energy | Notes |
@@ -661,7 +665,7 @@ and the controller draws the geo model; the plant is drawn at its stage in the a
   farmland, Hydroponic Garden Bed), back-left **crop output** (extract only, 4 slots), back-right **NPK** (insert, only
   fluids in the `roll_mod:fertilizer` data map, 16000 mB). Only while formed; no other block, controller included,
   exposes a capability. The GUI (right-click, formed only) shows seed and soil, a progress arrow, the 2×2 output and the
-  NPK gauge.
+  NPK gauge. TEI lays its item list out beside the window (`GreenhouseUI.ROOT_ID` in `LdlibScreenBounds`).
 - **Growth** (`GreenhouseGrowth`): as a crop on a fully supplied Hydroponic Garden Bed (soil ×6.0), but with the
   *expected* time instead of rolls — a stage takes `4096 / (3 × min(1, 6 × (growth_chance + growth × growth_bonus ×
   growthMultiplier)))` ticks. Weeds, light, seasons, soil and every other requirement are ignored.

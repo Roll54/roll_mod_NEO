@@ -137,9 +137,8 @@ public class MyConfig extends Config {
         public ValidatedInt maxTries = new ValidatedInt(100, 1000, 1);
 
         @Comment("""
-                Candidates examined per server tick, per searching player. These checks cost no
-                chunk — at most one chunk is generated per player per tick regardless — so raising
-                this only makes the search settle on a promising spot sooner.
+                Unused. Candidates are now examined on a background thread, all of them in one go,
+                so there is nothing to spread over ticks. Kept so existing configs still load.
                 """)
         public ValidatedInt triesPerTick = new ValidatedInt(2, 20, 1);
 
@@ -256,6 +255,13 @@ public class MyConfig extends Config {
         @Comment("How often (in ticks) entity counts per chunk are rescanned.")
         @ValidatedInt.Restrict(min = 1, max = 1200)
         public int scanIntervalTicks = 20;
+
+        @Comment("""
+            Entity type ids that never count toward entityLimit, so they can't overload-freeze a chunk
+            (e.g. falling sand/gravel from a collapse, which settles by itself).
+            """)
+        public ArrayList<String> overloadIgnoredEntities = new ArrayList<String>(
+                List.of("minecraft:falling_block"));
     }
 
     @Comment("Hunger that grows with max health: more hunger bars and faster drain past 20 health.")
@@ -304,6 +310,20 @@ public class MyConfig extends Config {
             """)
         @ValidatedInt.Restrict(min = 0, max = 4095)
         public int queueThreshold = 32;
+    }
+
+    @Comment("Autosave tuning. Only the periodic autosave is affected: '/save-all' and shutdown save everything at once, as before.")
+    public AutosaveSettings autosave = new AutosaveSettings();
+
+    public static class AutosaveSettings extends ConfigSection {
+        // Plain field, not Validated*: :server reads it and can't see fzzy_config's types.
+        @Comment("""
+            Milliseconds per tick, per dimension, spent writing the chunks an autosave found changed. The autosave
+            queues them instead of writing them all in one tick (which took up to 1.3 s with many players exploring).
+            At least one chunk is written per tick while any are queued. 0 = vanilla: write them all at once.
+            """)
+        @ValidatedInt.Restrict(min = 0, max = 50)
+        public int spreadMsPerTick = 2;
     }
 
     @Comment("Settings for Nether Storm behaviour")

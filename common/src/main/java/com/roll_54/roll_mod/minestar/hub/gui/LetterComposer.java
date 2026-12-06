@@ -107,6 +107,21 @@ final class LetterComposer {
     private String shownStatus;
     private boolean inventoryShown;
 
+    /** The composer pane's element id, so {@link #isShown} can find it in a hub's tree. */
+    private static final String PANE_ID = "roll_mod_letter_composer";
+
+    /**
+     * Whether the hub {@code ui} shows the letter composer now: its pane and every element above it displayed and not
+     * squashed to nothing (other moderation modes and other tabs collapse it to height 0).
+     */
+    static boolean isShown(com.lowdragmc.lowdraglib2.gui.ui.ModularUI ui) {
+        for (UIElement e = ui.getElementById(PANE_ID); ; e = e.getParent()) {
+            if (e == null) return false;
+            if (!e.isDisplayed() || e.getSizeHeight() <= 0 || e.getSizeWidth() <= 0) return false;
+            if (e.getParent() == null) return true;
+        }
+    }
+
     LetterComposer(Consumer<Boolean> inventory) {
         this.inventory = inventory;
 
@@ -114,6 +129,7 @@ final class LetterComposer {
         pane.layout(l -> l.positionType(YogaPositionType.ABSOLUTE).left(0).top(0)
                 .widthPercent(100).heightPercent(100).flexDirection(FlexDirection.COLUMN).gapRow(GAP));
         pane.setOverflowVisible(false);
+        pane.setId(PANE_ID);
 
         UIElement top = row();
         title = new TextField();

@@ -89,8 +89,9 @@ first.
 | `entityLimit` | `200` | Non-player entities in one chunk that freeze it. `0` disables overload freezing |
 | `resumeBelow` | `150` | An overload-frozen chunk resumes once its count is below this (capped at `entityLimit`) |
 | `scanIntervalTicks` | `20` | How often entity counts are rescanned (20 ticks = 1 second) |
+| `overloadIgnoredEntities` | `["minecraft:falling_block"]` | Entity type ids that never count toward `entityLimit` (falling sand/gravel settles by itself). Also left out of the "mostly" alert line |
 
-These are plain `int`/`boolean` fields (with `@ValidatedInt.Restrict` ranges) rather than `Validated*`
+These are plain `int`/`boolean`/`ArrayList<String>` fields (with `@ValidatedInt.Restrict` ranges) rather than `Validated*`
 objects, because `:server` reads them and cannot see fzzy_config's types.
 
 ### What it does not cover

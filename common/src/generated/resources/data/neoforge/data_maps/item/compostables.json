@@ -2,6 +2,9 @@
   "values": {
     "silentgear:netherwood_leaves": {
       "chance": 0.25
+    },
+    "roll_mod:biomass": {
+      "chance": 0.65
     }
   }
 }

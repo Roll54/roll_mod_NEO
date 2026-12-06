@@ -17,11 +17,12 @@ public final class LdlibScreenBounds {
 
     private LdlibScreenBounds() {}
 
-    /** Ids of the windows that mark themselves: an ME hatch's, the service block's, the Crop Manager's. */
+    /** Ids of the windows that mark themselves: an ME hatch's, the service block's, the Crop Manager's, the EV Greenhouse's. */
     private static final String[] WINDOW_IDS = {
             com.roll_54.roll_mod.compat.mi.machines.me.MeHatchUI.ROOT_ID,
             com.roll_54.roll_mod.economy.service.gui.ServiceUI.ROOT_ID,
-            com.roll_54.roll_mod.compat.MBD2.machine.CropManagerUI.ROOT_ID};
+            com.roll_54.roll_mod.compat.MBD2.machine.CropManagerUI.ROOT_ID,
+            com.roll_54.roll_mod.compat.MBD2.greenhouse.GreenhouseUI.ROOT_ID};
 
     /**
      * {x, y, w, h} in GUI pixels: the UI root, or — when the root spans the whole screen — the union of its shown

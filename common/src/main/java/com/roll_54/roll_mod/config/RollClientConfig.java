@@ -67,6 +67,9 @@ public class RollClientConfig extends Config {
     public static class Hud extends ConfigSection {
         @Comment("Show health, hunger, armor and air as flat bars with their numbers (17/20). Off: vanilla's hearts, drumsticks and armor icons.")
         public boolean statusBars = true;
+
+        @Comment("Show health and hunger on the bars as a percentage (85%) instead of numbers (17/20).")
+        public boolean percentages = false;
     }
 
     public static class TitleScreen extends ConfigSection {

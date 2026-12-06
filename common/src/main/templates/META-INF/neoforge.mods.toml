@@ -79,7 +79,8 @@ config = "${mod_id}.fallingtree.mixins.json"
 [[mixins]]
 config = "${mod_id}.tesseract.mixins.json"
 
-# Tide: the electric rod's steady perk halves the catch minigame's difficulty. Soft: without Tide the mixin is skipped.
+# Tide: the electric rod's steady perk halves the catch minigame's difficulty; its fishing-info block scan never loads
+# chunks. Soft: without Tide the mixins are skipped.
 [[mixins]]
 config = "${mod_id}.tide.mixins.json"
 

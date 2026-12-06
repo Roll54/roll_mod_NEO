@@ -15,6 +15,7 @@
     "crops.EmiCropMutationNeedsMutagenMixin",
     "skin.ItemRendererSkinMixin",
     "skin.GeoArmorSkinMixin",
+    "skin.SkinTextureCacheLockMixin",
     "storm.NetherPortalBlockParticleMixin",
     "storm.PortalParticleColorMixin",
     "theme.GuiGraphicsRecolorMixin",

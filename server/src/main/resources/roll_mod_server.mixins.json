@@ -10,6 +10,8 @@
     "crash.MinecraftServerCrashGuardMixin",
     "crash.MinecraftServerLevelTickGuardMixin",
     "minestar.MinestarConfigValidateMixin",
+    "perf.ChunkMapAutosaveMixin",
+    "perf.MinecraftServerAutosaveMixin",
     "prime.LivingEntityMixin",
     "prime.MixinLivingEntityPrimeFeature",
     "prime.MixinServerPlayerEntityPrimeFeature",

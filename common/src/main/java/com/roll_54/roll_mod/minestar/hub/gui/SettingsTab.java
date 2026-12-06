@@ -264,6 +264,12 @@ final class SettingsTab {
                     clientConfig.hud.statusBars = on;
                     clientConfig.save();
                 })));
+        body.addScrollViewChild(option("gui.roll_mod.hub.settings.status_percent", "gui.roll_mod.hub.settings.status_percent.tip",
+                toggle(client && clientConfig != null && clientConfig.hud.percentages, on -> {
+                    if (!client || clientConfig == null) return;
+                    clientConfig.hud.percentages = on;
+                    clientConfig.save();
+                })));
     }
 
     /**
