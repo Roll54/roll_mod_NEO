@@ -85,7 +85,7 @@ side = "CLIENT"
 # rather than a readable dependency message, so state the dependency outright.
 [[dependencies."${mod_id_client}"]]
 modId = "geckolib"
-type = "required"
+type = "optional"
 versionRange = "[4.8,)"
 ordering = "BEFORE"
 side = "CLIENT"
