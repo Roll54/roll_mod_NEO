@@ -28,6 +28,9 @@ public final class CropManagerThemeHandler {
         UI ui = event.getUi();
         if (ui == null || !event.getPlayer().level().isClientSide()) return;
         if (!RollMBD2Machines.isCropManager(event.getMachine().getDefinition().id())) return;
+        // Again on the built tree: the template is copied for each screen, and a slot's style may not come with it.
+        CropManagerUI.GHOSTS.forEach((id, image) -> ui.rootElement.selectId(id,
+                com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot.class).forEach(slot -> CropManagerUI.ghost(slot, image)));
         event.setUi(UI.of(ui.rootElement, RollUi.sheets(), ui.dynamicSize));
     }
 }

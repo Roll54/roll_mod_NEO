@@ -134,10 +134,15 @@ public final class CropManagerUI {
 
         ItemSlot herbicideSlot = new ItemSlot();
         herbicideSlot.setId(slotId(herbicide, 0));
+        // A faded picture of what goes in, while the slot is empty — as the smithing table shows its templates.
+        ghost(herbicideSlot, HERBICIDE_GHOST);
+        GHOSTS.put(slotId(herbicide, 0), HERBICIDE_GHOST);
         root.addChild(VendorUIHelper.abs(herbicideSlot, INPUT_X, HERBICIDE_Y, SLOT, SLOT));
         if (nutrients != null) {
             ItemSlot nutrientSlot = new ItemSlot();
             nutrientSlot.setId(slotId(nutrients, 0));
+            ghost(nutrientSlot, NUTRIENT_GHOST);
+            GHOSTS.put(slotId(nutrients, 0), NUTRIENT_GHOST);
             root.addChild(VendorUIHelper.abs(nutrientSlot, INPUT_X, NUTRIENT_Y, SLOT, SLOT));
         }
 
@@ -216,6 +221,22 @@ public final class CropManagerUI {
         SpriteTexture icon = SpriteTexture.of(GEAR_ICON);
         gear.buttonStyle(style -> style.baseTexture(icon).hoverTexture(icon).pressedTexture(icon));
         return VendorUIHelper.abs(gear, panelWidth - GEAR_SIZE - 4, 4, GEAR_SIZE, GEAR_SIZE);
+    }
+
+    /** How strongly a slot's ghost item shows: faint, so it never reads as an item really there. */
+    private static final int GHOST_COLOR = 0x60FFFFFF;
+
+    private static final String HERBICIDE_GHOST = "roll_mod:textures/item/herbicide_tier_1.png";
+    private static final String NUTRIENT_GHOST = "minecraft:textures/item/bone_meal.png";
+
+    /** The input slots' ghost items by slot id (MBD2's ids, filled as the templates are built): what goes in them. */
+    static final java.util.Map<String, String> GHOSTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Shows the item texture {@code image} faded in {@code slot} while nothing is in it. */
+    static void ghost(ItemSlot slot, String image) {
+        slot.slotStyle(style -> style
+                .slotOverlay(com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture.of(image).setColor(GHOST_COLOR))
+                .showSlotOverlayOnlyEmpty(true));
     }
 
     /** {@code ui:<trait name>_<slot index>} — the id MBD2's item-slot and fluid-tank binders look for. */
