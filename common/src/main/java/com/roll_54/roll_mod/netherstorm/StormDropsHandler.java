@@ -48,7 +48,7 @@ public class StormDropsHandler {
 
         // --- 2. Глобальний дроп під час шторму ---
         int count = 1 + level.random.nextInt(15);
-        Item sulfurDust = BuiltInRegistries.ITEM.get(ResourceLocation.parse("modern_industrialization:sulfur_dust"));
+        Item sulfurDust = BuiltInRegistries.ITEM.get(ResourceLocation.parse("roll_mod:sulfur_dust"));
         if (sulfurDust != null) {
             ItemStack stack = new ItemStack(sulfurDust, count);
             ItemEntity drop = new ItemEntity(level, entity.getX(), entity.getY(), entity.getZ(), stack);
