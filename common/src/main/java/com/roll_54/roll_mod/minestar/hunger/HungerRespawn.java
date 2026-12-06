@@ -19,5 +19,10 @@ public final class HungerRespawn {
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.isEndConquered() || !(event.getEntity() instanceof ServerPlayer player)) return;
         player.getFoodData().setFoodLevel(HungerScaling.maxFood(player));
+        // Once more a moment later: mods that give max health (and with it the extra bars) may put it back on the
+        // respawned player only after this event.
+        player.server.execute(() -> {
+            if (player.isAlive()) player.getFoodData().setFoodLevel(HungerScaling.maxFood(player));
+        });
     }
 }
