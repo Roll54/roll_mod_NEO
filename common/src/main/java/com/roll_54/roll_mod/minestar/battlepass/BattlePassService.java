@@ -346,7 +346,11 @@ public final class BattlePassService {
     /** The same per-event funnel the daily tasks use: counts towards this player's open battle-pass tasks. */
     public static void progress(ServerPlayer player, DailyTaskHook hook, Object subject, int amount) {
         BattlePassState state = BattlePassState.get(player.server);
+        // Rebuilt when the task registry changes (the editor's tasks, amounts): a cache from before it could miss
+        // the hook of a task dealt since, and that task then never counted.
+        if (hooks != null && hooksVersion != DailyTaskRegistry.version()) hooks = null;
         if (hooks == null) {
+            hooksVersion = DailyTaskRegistry.version();
             Set<DailyTaskHook> set = EnumSet.noneOf(DailyTaskHook.class);
             for (BattlePassState.Batch batch : state.batches) {
                 for (BattlePassState.Task task : batch.tasks()) {
@@ -376,8 +380,16 @@ public final class BattlePassService {
         for (int slot = 0; slot < state.seasonal.size(); slot++) {
             dirty |= count(player, config, data, "season:" + slot, state.seasonal.get(slot), hook, subject, amount);
         }
-        if (dirty) state.setDirty();
+        if (dirty) {
+            state.setDirty();
+            // The pass shows the progress as it goes, not only once a task is done: sent with the next second.
+            PROGRESSED.add(player.getUUID());
+        }
     }
+
+    /** Players whose team's task progress moved since the last send; sent once a second ({@link #onTick}). */
+    private static final Set<java.util.UUID> PROGRESSED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static int hooksVersion = -1;
 
     /** One task's step for an event: counts it if it matches, and pays the points when it completes. */
     private static boolean count(ServerPlayer player, BattlePassConfig config, BattlePassState.Player data, String key,
@@ -735,6 +747,13 @@ public final class BattlePassService {
         ++tick;
         // battlepass.json edited by hand: picked up within two seconds, no command needed.
         if (tick % 40 == 0 && BattlePassConfig.reloadIfEdited()) applyChanges(event.getServer());
+        if (tick % 20 == 0 && !PROGRESSED.isEmpty()) {
+            for (java.util.UUID id : new ArrayList<>(PROGRESSED)) {
+                PROGRESSED.remove(id);
+                ServerPlayer moved = event.getServer().getPlayerList().getPlayer(id);
+                if (moved != null) syncTeam(moved);
+            }
+        }
         if (tick % 1200 != 0) return;
         MinecraftServer server = event.getServer();
         // Quest tasks finish when their quest does: look once a minute.

@@ -137,6 +137,7 @@ public final class DailyTaskRegistry {
         tasks = List.copyOf(out);
         byId = Map.copyOf(ids);
         indexById = Map.copyOf(indices);
+        version++;
         java.util.Set<String> stats = new java.util.HashSet<>();
         for (DailyTask task : extra) {
             if (task.hook() == com.roll_54.roll_mod.minestar.dailytasks.api.DailyTaskHook.STAT
@@ -208,6 +209,13 @@ public final class DailyTaskRegistry {
 
     /** {@code null} when a saved id no longer exists, e.g. after a task class is deleted. */
     @Nullable
+    /** Bumped whenever the registry is rebuilt, so caches built from it (the battle pass's hooks) know to refresh. */
+    private static volatile int version;
+
+    public static int version() {
+        return version;
+    }
+
     public static DailyTask byId(String id) {
         return byId.get(id);
     }

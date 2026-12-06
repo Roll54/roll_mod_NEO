@@ -66,7 +66,14 @@ public final class TideRodPerks {
                 && player.getRandom().nextFloat() < METEORITE_HOOK) {
             java.util.List<String> legends = com.roll_54.roll_mod.minestar.dailytasks.TideFish.fish(
                     com.roll_54.roll_mod.minestar.dailytasks.TideFish.Rarity.LEGENDARY);
-            give(player, item("tide", legends.get(player.getRandom().nextInt(legends.size()))), 1);
+            Item legend = item("tide", legends.get(player.getRandom().nextInt(legends.size())));
+            give(player, legend, 1);
+            // Handed straight to the player, not part of the catch: counted for the daily and battle pass fish tasks
+            // here, as the catch itself is (DailyTaskEvents#onItemFished).
+            if (legend != Items.AIR) {
+                com.roll_54.roll_mod.minestar.dailytasks.DailyTaskManager.progress(player,
+                        com.roll_54.roll_mod.minestar.dailytasks.api.DailyTaskHook.FISH, new ItemStack(legend), 1);
+            }
         }
         ItemStack rod = player.getMainHandItem().getItem() instanceof RollFishingRodItem
                 ? player.getMainHandItem() : player.getOffhandItem();
