@@ -84,6 +84,22 @@ public class CropHarvesterTrait extends Trait {
     @DescSynced
     private boolean applyMutagen = true;
 
+    /**
+     * The side outputs are pushed out of and inputs pulled in from, as an MI machine's output side: set by clicking a
+     * face with a wrench ({@code CropManagerWrench}). -1 until set: the machine's front.
+     */
+    @Persisted
+    @DescSynced
+    private int ioSide = -1;
+    /** Push the output grid into the container on {@link #ioSide}, as MI's item auto-extract does. */
+    @Persisted
+    @DescSynced
+    private boolean autoExtract = false;
+    /** Pull herbicide and nutrients from the container on {@link #ioSide}. */
+    @Persisted
+    @DescSynced
+    private boolean autoInsert = false;
+
     /** N/P/K already taken from the inputs, waiting to be handed out to crops. */
     @Persisted
     private int nitrogenBuffer;
@@ -143,6 +159,11 @@ public class CropHarvesterTrait extends Trait {
             activeHoldTicks--;
         }
         machine.setMachineState(activeHoldTicks > 0 ? "working" : "base");
+
+        // Item transfer on the I/O side, twice a second like MI's machines.
+        if ((autoExtract || autoInsert) && machine.getOffsetTimer() % IO_INTERVAL == 0) {
+            transferItems(level, machine);
+        }
 
         if (machine.getOffsetTimer() % Math.max(1, definition.getTickInterval()) != 0) {
             return;
@@ -428,6 +449,77 @@ public class CropHarvesterTrait extends Trait {
         if (!remainder.isEmpty()) {
             Block.popResource(level, pos, remainder);
         }
+    }
+
+    private static final int IO_INTERVAL = 10;
+
+    /** The side items move through: the wrench's choice, or the front. */
+    public Direction ioSide() {
+        if (ioSide >= 0 && ioSide < Direction.values().length) return Direction.values()[ioSide];
+        return getMachine().getFrontFacing().orElse(Direction.NORTH);
+    }
+
+    public void setIoSide(Direction side) {
+        this.ioSide = side.ordinal();
+    }
+
+    /** Pushes the output grid into, and pulls herbicide and nutrients from, the container on the I/O side. */
+    private void transferItems(ServerLevel level, MBDMachine machine) {
+        Direction side = ioSide();
+        BlockPos neighbour = machine.getPos().relative(side);
+        if (!level.isLoaded(neighbour)) return;
+        net.neoforged.neoforge.items.IItemHandler other =
+                level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, neighbour, side.getOpposite());
+        if (other == null) return;
+        CropHarvesterTraitDefinition definition = getDefinition();
+        if (autoExtract) {
+            ItemSlotCapabilityTrait output = slotTrait(definition.getOutputSlotName());
+            if (output != null) {
+                for (int slot = 0; slot < output.storage.getSlots(); slot++) {
+                    ItemStack stack = output.storage.getStackInSlot(slot);
+                    if (stack.isEmpty()) continue;
+                    ItemStack left = net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(other, stack.copy(), false);
+                    int moved = stack.getCount() - left.getCount();
+                    if (moved > 0) output.storage.extractItem(slot, moved, false);
+                }
+            }
+        }
+        if (autoInsert) {
+            pullInto(other, slotTrait(definition.getHerbicideSlotName()));
+            if (definition.isNutrientFeeding()) pullInto(other, slotTrait(definition.getNutrientSlotName()));
+        }
+    }
+
+    /** Fills {@code into}'s slots from {@code from}, with whatever they accept. */
+    private static void pullInto(net.neoforged.neoforge.items.IItemHandler from, @Nullable ItemSlotCapabilityTrait into) {
+        if (into == null) return;
+        for (int target = 0; target < into.storage.getSlots(); target++) {
+            for (int source = 0; source < from.getSlots(); source++) {
+                ItemStack offered = from.extractItem(source, 64, true);
+                if (offered.isEmpty() || !into.storage.isItemValid(target, offered)) continue;
+                ItemStack left = into.storage.insertItem(target, offered, true);
+                int fits = offered.getCount() - left.getCount();
+                if (fits <= 0) continue;
+                ItemStack taken = from.extractItem(source, fits, false);
+                into.storage.insertItem(target, taken, false);
+            }
+        }
+    }
+
+    public boolean isAutoExtract() {
+        return autoExtract;
+    }
+
+    public void setAutoExtract(boolean autoExtract) {
+        this.autoExtract = autoExtract;
+    }
+
+    public boolean isAutoInsert() {
+        return autoInsert;
+    }
+
+    public void setAutoInsert(boolean autoInsert) {
+        this.autoInsert = autoInsert;
     }
 
     /** Keeps the machine in its "working" visual state for a moment after each operation. */

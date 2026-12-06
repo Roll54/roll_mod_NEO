@@ -163,13 +163,15 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
     public static final String SETTING_RENDER_BOX = "render_box";
     public static final String SETTING_FEED_NUTRIENTS = "feed_nutrients";
     public static final String SETTING_APPLY_MUTAGEN = "apply_mutagen";
+    public static final String SETTING_AUTO_EXTRACT = "auto_extract";
+    public static final String SETTING_AUTO_INSERT = "auto_insert";
     /** The collapsible settings window, and the gear that opens it. */
     public static final String SETTINGS_PANEL = "settings_panel";
     public static final String SETTINGS_TOGGLE = "settings_toggle";
 
     private static final int ROW_HEIGHT = 16;
     /** Switches every tier has; the feeding ones are added on top where the tier feeds. */
-    private static final int BASE_SETTING_ROWS = 4;
+    private static final int BASE_SETTING_ROWS = 6;
     private static final int SWITCH_WIDTH = 20;
     private static final int SWITCH_HEIGHT = 10;
     private static final int LABEL_X = 4 + SWITCH_WIDTH + 4;
@@ -206,6 +208,9 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
         addRow(container, 1, SETTING_APPLY_HERBICIDE, "gui.roll_mod.crop_manager.apply_herbicide");
         addRow(container, 2, SETTING_VOID_BIOMASS, "gui.roll_mod.crop_manager.void_biomass");
         addRow(container, 3, SETTING_RENDER_BOX, "gui.roll_mod.crop_manager.render_box");
+        // Item transfer on the side a wrench picks, as MI's machines do it.
+        addRow(container, 4, SETTING_AUTO_EXTRACT, "gui.roll_mod.crop_manager.auto_extract");
+        addRow(container, 5, SETTING_AUTO_INSERT, "gui.roll_mod.crop_manager.auto_insert");
         int row = BASE_SETTING_ROWS;
         if (nutrientFeeding) {
             addRow(container, row++, SETTING_FEED_NUTRIENTS, "gui.roll_mod.crop_manager.feed_nutrients");
@@ -258,6 +263,8 @@ public class CropHarvesterTraitDefinition extends TraitDefinition implements IUI
         bindSetting(ui, SETTING_RENDER_BOX, harvester::isRenderBoundingBox, harvester::setRenderBoundingBox);
         bindSetting(ui, SETTING_FEED_NUTRIENTS, harvester::isFeedNutrients, harvester::setFeedNutrients);
         bindSetting(ui, SETTING_APPLY_MUTAGEN, harvester::isApplyMutagen, harvester::setApplyMutagen);
+        bindSetting(ui, SETTING_AUTO_EXTRACT, harvester::isAutoExtract, harvester::setAutoExtract);
+        bindSetting(ui, SETTING_AUTO_INSERT, harvester::isAutoInsert, harvester::setAutoInsert);
         bindSettingsToggle(ui);
     }
 
