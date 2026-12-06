@@ -58,6 +58,11 @@ public class ModularDrillItem extends DiggerItem implements ISimpleEnergyItem, M
 
     private final DrillVoltage voltage;
 
+    /** The Meteorite module on a drill: the saber's flat damage, and one level of Fortune as it gives Looting there. */
+    public static final double METEORITE_DAMAGE = com.roll_54.roll_mod.items.modularsaber.ModularSaberItem.METEORITE_DAMAGE;
+    public static final int METEORITE_FORTUNE = com.roll_54.roll_mod.items.modularsaber.ModularSaberItem.METEORITE_LOOTING;
+
+
     public ModularDrillItem(DrillVoltage voltage, Properties properties) {
         // Pickaxe and shovel blocks both: dirt, sand and gravel dig at the same speed as stone.
         super(ModToolTiers.METEORITE_METAL, TagRegistry.MINEABLE_WITH_DRILL, properties.stacksTo(1));
@@ -288,7 +293,9 @@ public class ModularDrillItem extends DiggerItem implements ISimpleEnergyItem, M
 
         DrillModuleItem fortune = modules.ofType(ModuleType.FORTUNE);
         DrillModuleItem silk = modules.ofType(ModuleType.SILK_TOUCH);
-        if (fortune == null && silk == null) {
+        // The Fortune module's level, and one more from the Meteorite module (as it adds Looting on a saber).
+        int fortuneLevel = (fortune == null ? 0 : fortune.tier) + (modules.has(ModuleType.METEORITE) ? METEORITE_FORTUNE : 0);
+        if (fortuneLevel <= 0 && silk == null) {
             return stack;
         }
 
@@ -296,7 +303,7 @@ public class ModularDrillItem extends DiggerItem implements ISimpleEnergyItem, M
         if (silk != null) {
             copy.enchant(enchantment(level, Enchantments.SILK_TOUCH), 1);
         } else {
-            copy.enchant(enchantment(level, Enchantments.FORTUNE), fortune.tier);
+            copy.enchant(enchantment(level, Enchantments.FORTUNE), fortuneLevel);
         }
         return copy;
     }

@@ -32,7 +32,8 @@ public enum ModuleType {
     VAMPIRISM(ToolKind.SABER),
     BEHEADING(ToolKind.SABER),
     IRRADIATION(ToolKind.SABER),
-    METEORITE(ToolKind.SABER),
+    // On a saber its blade, +20 damage and +1 Looting; on a drill the same +20 damage and +1 Fortune.
+    METEORITE(ToolKind.SABER, ToolKind.DRILL),
     // Right click fires an energy wave (EI's nano saber sweep) for part of the saber's damage.
     WAVE(ToolKind.SABER);
 

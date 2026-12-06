@@ -393,25 +393,37 @@ public final class DrillModuleHelper {
     /* ------------------------------------------ attributes ------------------------------------------ */
 
     /**
-     * Rewrites the stack's attribute modifiers to match the installed modules. Only the Reach
-     * module lives here; the drill has no default attack attributes to preserve, so replacing the
+     * Rewrites the stack's attribute modifiers to match the installed modules: the Reach module's range and the
+     * Meteorite module's attack damage. The drill has no default attack attributes to preserve, so replacing the
      * whole component loses nothing.
      */
+    private static final net.minecraft.resources.ResourceLocation METEORITE_DAMAGE_ID =
+            com.roll_54.roll_mod.RollMod.id("drill_meteorite_damage");
+
     public static void rebuildAttributes(ItemStack drill) {
         // A saber's damage and speed come from its getDefaultAttributeModifiers, which a component
         // written here would override outright.
         if (!(drill.getItem() instanceof ModularDrillItem)) return;
         DrillModuleItem reach = get(drill).ofType(ModuleType.REACH);
-        if (reach == null) {
+        boolean meteorite = get(drill).has(ModuleType.METEORITE);
+        if (reach == null && !meteorite) {
             drill.remove(DataComponents.ATTRIBUTE_MODIFIERS);
             return;
         }
 
-        drill.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
-                .add(Attributes.BLOCK_INTERACTION_RANGE,
-                        new AttributeModifier(REACH_MODIFIER_ID, reach.value,
-                                AttributeModifier.Operation.ADD_VALUE),
-                        EquipmentSlotGroup.MAINHAND)
-                .build());
+        ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
+        if (reach != null) {
+            builder.add(Attributes.BLOCK_INTERACTION_RANGE,
+                    new AttributeModifier(REACH_MODIFIER_ID, reach.value, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND);
+        }
+        if (meteorite) {
+            // The Meteorite module: the saber's flat attack damage on the drill too.
+            builder.add(Attributes.ATTACK_DAMAGE,
+                    new AttributeModifier(METEORITE_DAMAGE_ID, ModularDrillItem.METEORITE_DAMAGE,
+                            AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.MAINHAND);
+        }
+        drill.set(DataComponents.ATTRIBUTE_MODIFIERS, builder.build());
     }
 }
