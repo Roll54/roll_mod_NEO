@@ -93,6 +93,14 @@ config = "${mod_id}.sophisticatedstorage.mixins.json"
 [[mixins]]
 config = "${mod_id}.easyvillagers.mixins.json"
 
+# Trading Post: trades with the villagers in Easy Villagers' trader blocks too. Soft: skipped without it.
+[[mixins]]
+config = "${mod_id}.tradingpost.mixins.json"
+
+# Trade Cycling: its reroll works on the villagers in Easy Villagers' trader blocks too. Soft: skipped without it.
+[[mixins]]
+config = "${mod_id}.tradecycling.mixins.json"
+
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg
 #[[accessTransformers]]
