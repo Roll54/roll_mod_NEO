@@ -195,7 +195,7 @@ At multiplier 1.0 this is the old `F/10`. The multiplier does **not** scale muta
 | Surviving parents | Result |
 |---|---|
 | 0 | nothing |
-| 1 | **clone**: needs `cloneable` and `spread_chance > random`. Exact genome copy (or mutated per gene if `clone_mutations`) |
+| 1 | **clone**: needs `cloneable` and `spread_chance > random` (**roll_mod: `spread_chance` × 2, capped at 1**). Exact genome copy (or mutated per gene if `clone_mutations`) |
 | ≥ 2 | **combine** the two with highest fertility — always succeeds, `spread_chance` not used |
 
 The child replaces the cross sticks with single planted sticks. Whether it can grow there is not checked, and
@@ -211,8 +211,9 @@ existing weeds are kept. With `compat.mysticalagriculture_cloning` *(4.0.24, def
 
 **Mutativity does not affect species mutation** — only the mutation JSON `chance` does.
 
-**roll_mod:** the species roll only happens when **both parents have ≥ 1000 mutagen**; otherwise the pair stays
-(A, B). A child produced by a mutation gets **default genes**: both species alleles the new plant, every stat at its
+**roll_mod:** every mutation `chance` is **× 2, capped at 1** (`CropBreedingSettings.MUTATION_CHANCE_MULTIPLIER`,
+`DefaultPlantMutatorMixin`), so 0.5 → always and 0.25 → 0.5. A mutation with `"needs_mutagen": true` (§8.5) only rolls when **both parents have ≥ 1000
+mutagen**; otherwise it is skipped and the pair stays (A, B). Mutations without the flag roll as upstream. A child produced by a mutation gets **default genes**: both species alleles the new plant, every stat at its
 minimum (1/1). See §11.7.
 
 ### Stats (`DefaultStatMutator`)
@@ -427,6 +428,11 @@ parents don't exist as plants is ignored.
 ```json
 { "child": "minecraft:carrot", "parent1": "minecraft:wheat", "parent2": "minecraft:potato", "chance": 0.75 }
 ```
+**roll_mod** adds an optional `"needs_mutagen": true|false` (default `false`, `AgriMutationMixin`): when true the
+mutation only happens if both parents have ≥ 1000 mutagen (§11.7). Synced to clients with the registry.
+JEI/EMI (and TEI) mutation pages mark such a mutation: JEI writes "Needs mutagen: both parents 1000+" under the
+picture, EMI adds a red "Needs mutagen" row with that text as its tooltip (`JeiCropMutationNeedsMutagenMixin`,
+`EmiCropMutationNeedsMutagenMixin`, client).
 
 ### 8.6 Weed
 `mods` (unused), `stages`, `spawn_chance`, `growth_chance`, `aggressive`, `lethal`, `requirement` (decoded,
@@ -543,7 +549,7 @@ constants in `CropBreedingSettings` (§11.7).
 - **Magnifying glass** (either hand, or a helmet crafted with one): species pair, stats, stage (sneak),
   fertility status with the list of failed conditions, weed and its stage, soil properties when looking at soil.
   roll_mod adds herbicide, mutagen, N/P/K, growth-boost, gene-ceiling and mutation lines (§11.7) and the Crop
-  Analyzer cyberware (§11.6).
+  Analyzer cyberware (§11.6), which on cross crop sticks also shows the odds of every outcome within a minute.
 - **Jade / WTHIT:** growth %, and with shift: species, stats, fertility, failed conditions, weeds. **The One Probe**
   *(4.0.24)*: growth %, extended: species, stats, weed.
 - **Journal:** per-plant pages computed at Strength 1; research now persists *(fixed in 4.0.24)*. New **Soils** pages
@@ -690,7 +696,25 @@ and the controller draws the geo model; the plant is drawn at its stage in the a
   `roll_mod:syringe`. Mutagen bleeds 100/s, so a syringe alone lasts 5 s (§11.7).
 - **Crop Analyzer** cyberware (Create Cybernetics, eyes): `crop_analyzer_module` (humanity 5, 5 energy/t, needs
   cybereyes) and `crop_analyzer_lense` (humanity 10, 10 energy/t, needs eyeballs) show the magnifying-glass overlay
-  without holding the glass.
+  without holding the glass. **On cross crop sticks the implant (not the plain glass) also shows the odds within
+  one minute** (`compat/argicraft/CrossBreedOdds`):
+  - growth ticks per minute: `1200 × randomTickSpeed / 4096` (≈ 0.88 at 3) plus, for every sprinkler that reaches
+    the sticks (≤ 5 above, ≤ 3 sideways, only air or growable blocks in between), `1200 × min(chance, period ×
+    randomTickSpeed / 4096) / period` with `period = max(49, sprinkler_interval)` — about the same again each;
+  - the chance anything appears within a minute, `1 − e^(−λq)` (λ ticks a minute, q success chance per tick), and
+    the average wait `1 / (λq)`; the share of ticks lost to weeds (50 % × stick material, §6);
+  - each outcome's share of that — children (white), clones (yellow), mutations (purple) — up to 8 lines, the rest
+    summed;
+  - `needs_mutagen` mutations the mutagen gate blocks (§11.7), under a red line, with the chance they would have if both parents
+    had ≥ 1000 mutagen. A mutation hit only replaces the plain child, so the overall chance doesn't change with
+    mutagen.
+
+  q is exact, not sampled: every subset of the mature neighbours' fertility rolls (§4), the 4 species-allele pairs,
+  AgriCraft's random pick among several mutations of one pair (the k-th of n wins ½^(n−k), the first ½^(n−1)) and
+  each mutation's `chance`. The server sends the client `randomTickSpeed` and the AgriCraft config it uses
+  (`mutation_chance_multiplier`, `only_fertile_crops_spread`, `disable_weeds`, MA cloning, `sprinkler_interval`,
+  `sprinkler_growth_chance`) on login and when they change (`CropOddsSync`, checked every 5 s). It assumes the chunk
+  is random-ticked (a player within simulation distance) and the sprinklers have water; neither is visible.
 - **Daily task** `clip_agri_crops`: base 12, team ×1.75. Counts clicks **with the AgriCraft Clipper** that clip a
   crop (its stage goes back); refused clips and plain harvesting don't count.
 - **Creative tabs:** roll_mod crop items in `roll_crops`; herbicides and AgriCraft-based items in Addons.
@@ -726,8 +750,9 @@ The cap is `max(ceiling, highest allele either parent already has for that stat)
 the parents carry — it only stops the +1 drift past the ceiling. Old crops above 5 keep their genes. Cloning
 (one parent) is untouched.
 
-**Species mutation** needs **both parents ≥ 1000 mutagen**; without it the mutation roll is skipped. A mutation
-child starts with **default genes** (homozygous new species, every stat at its minimum). Breeding within a species
+**Species mutation:** a mutation flagged `"needs_mutagen": true` (§8.5) needs **both parents ≥ 1000 mutagen**;
+without it that mutation's roll is skipped. Unflagged mutations (the default, every shipped one unless marked) need no
+mutagen. A mutation child starts with **default genes** (homozygous new species, every stat at its minimum). Breeding within a species
 is how genes improve.
 
 **Upkeep.** On every harvest (right-click, `AgriApi.harvest`, Crop Managers, Create harvester — anything that ends
@@ -748,7 +773,8 @@ Shipped: bone meal = 10 P (`RollDataMapProvider`); real N and K sources are stil
 **Magnifying glass** (and Crop Analyzer) on a planted crop: herbicide, mutagen (with drain), N/P/K, supplied /
 unsupplied (and whether genes will regress), growth boost state, the crop's ceiling as a parent with the next
 requirement, and whether it may mutate. On cross sticks: the ceiling and mutation status of the two most fertile
-mature neighbours (AgriCraft's pick without the fertility roll), or that a pair is missing.
+mature neighbours (AgriCraft's pick without the fertility roll), or that a pair is missing; with a Crop Analyzer
+implant also the odds of every outcome within a minute, blocked mutations included (§11.6).
 
 **EV Greenhouse** grows from a seed, not a crop: no pools, no upkeep, stats used as they are. Its JEI page groups
 gain up to 20.
@@ -769,7 +795,7 @@ All under `common/src/main/resources/data/`.
 
 ### Plants (`roll_mod`)
 All: `growth_chance` 0.65, `growth_bonus` 0.025, 8 stages, cloneable, `override_planting` true. `spread_chance` 0.1
-and `harvest_stage` 4 unless noted. Soil = humidity / acidity / nutrients.
+and `harvest_stage` 4 unless noted (spread is doubled in Java, §4). Soil = humidity / acidity / nutrients.
 
 | Plant | Soil | Light / seasons | Notes |
 |---|---|---|---|
@@ -802,7 +828,7 @@ and `harvest_stage` 4 unless noted. Soil = humidity / acidity / nutrients.
 | wild_pale_bell_pepper | damp / slightly_acidic / very_high (≥) | 5–16 | orange/white/pink 20 % each, **weeds_resistance** |
 | yellow_bell_pepper | damp / neutral / low (≤) | | |
 
-### Mutations (`roll_mod`, chance 0.5 unless noted)
+### Mutations (`roll_mod`, chance 0.5 unless noted — doubled in Java, so 0.5 always hits, §4)
 | Child | Parents |
 |---|---|
 | cotton | hops + allium (0.25) |

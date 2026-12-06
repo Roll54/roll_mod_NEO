@@ -1,5 +1,8 @@
 package com.roll_54.roll_mod_client;
 
+import com.roll_54.roll_mod.compat.argicraft.CrossBreedOdds;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
 import com.agricraft.agricraft.client.gui.MagnifyingGlassOverlay;
 import com.perigrine3.createcybernetics.api.CyberwareSlot;
 import com.perigrine3.createcybernetics.common.capabilities.ModAttachments;
@@ -97,20 +100,22 @@ public final class RollModClient {
 
         // для кропсів (їбать як складно до мене дійшов цей код...)
         event.enqueueWork(() -> {
-            MagnifyingGlassOverlay.addAllowingPredicate(player -> {
-                PlayerCyberwareData data = player.getData(ModAttachments.CYBERWARE);
-
-                return data != null
-                        && (data.hasSpecificItem(
-                        ItemRegistry.CROP_ANALYZER_LENSE.get(),
-                        CyberwareSlot.EYES)
-                        || data.hasSpecificItem(
-                        ItemRegistry.CROP_ANALYZER_MODULE.get(),
-                        CyberwareSlot.EYES));
+            MagnifyingGlassOverlay.addAllowingPredicate(RollModClient::hasCropAnalyzer);
+            // Cross-stick breeding odds are the implant's own extra; the plain magnifying glass doesn't show them.
+            CrossBreedOdds.setViewer(() -> {
+                Player player = Minecraft.getInstance().player;
+                return player != null && hasCropAnalyzer(player);
             });
         });
 
 
+    }
+
+    private static boolean hasCropAnalyzer(Player player) {
+        PlayerCyberwareData data = player.getData(ModAttachments.CYBERWARE);
+        return data != null
+                && (data.hasSpecificItem(ItemRegistry.CROP_ANALYZER_LENSE.get(), CyberwareSlot.EYES)
+                || data.hasSpecificItem(ItemRegistry.CROP_ANALYZER_MODULE.get(), CyberwareSlot.EYES));
     }
 
     /**

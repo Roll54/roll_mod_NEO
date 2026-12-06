@@ -11,6 +11,8 @@
     "OverlayScreenNanoMixin",
     "crops.CropRequirementCategoryRecipeMixin",
     "crops.MagnifyingGlassOverlayColourMixin",
+    "crops.JeiCropMutationNeedsMutagenMixin",
+    "crops.EmiCropMutationNeedsMutagenMixin",
     "skin.ItemRendererSkinMixin",
     "skin.GeoArmorSkinMixin",
     "storm.NetherPortalBlockParticleMixin",

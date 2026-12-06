@@ -13,6 +13,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.food.FoodConstants;
+import com.roll_54.roll_mod.minestar.hunger.HungerScaling;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.EventPriority;
@@ -27,7 +29,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The status rows above the hotbar as flat bars instead of icon rows: health one red bar (absorption as gold diagonal strips over it from the left, tinted while poisoned / withered / freezing), hunger one {@code #C4984C} bar, and armor,
+ * The status rows above the hotbar as flat bars instead of icon rows: health one red bar (absorption as gold diagonal strips over it from the left, tinted while poisoned / withered / freezing), hunger one {@code #C4984C} bar (food past 20 as gold strips, as absorption), and armor,
  * air and mount health as matching bars — each in the slot its icons had, so other mods' rows still
  * stack above them ({@link Gui#leftHeight} / {@link Gui#rightHeight}).
  *
@@ -138,17 +140,9 @@ public final class StatusBars {
         } else {
             graphics.fill(left + 1, y + 1, left + 1 + healthW, y + HEIGHT - 1, healthColor);
         }
-        for (int c = 0; c < absorbW; c++) {
-            for (int r = 0; r < HEIGHT - 2; r++) {
-                // Two pixels of gold, two of gap, rising to the right.
-                if (Math.floorMod(c + r, 4) < 2) {
-                    int px = left + 1 + c, py = y + HEIGHT - 2 - r;
-                    graphics.fill(px, py, px + 1, py + 1, ABSORPTION);
-                }
-            }
-        }
-        label(graphics, mc, left, y, absorption > 0 ? number(health) + "+" + number(absorption) + "/" + number(max)
-                : number(health) + "/" + number(max));
+        stripes(graphics, left, y, absorbW, ABSORPTION);
+        // Absorption counts into the number (28/20, not 8+20/20); the hover still splits the two.
+        label(graphics, mc, left, y, number(health + absorption) + "/" + number(max));
         hovers.add(new Hover(left, y, absorption > 0
                 ? List.of(Component.translatable("gui.roll_mod.bar.health", number(health), number(max)),
                         Component.translatable("gui.roll_mod.bar.absorption", number(absorption)).withStyle(ChatFormatting.GOLD))
@@ -177,11 +171,26 @@ public final class StatusBars {
                     mount.getDisplayName(), number(mount.getHealth()), number(mount.getMaxHealth())))));
         } else {
             int food = player.getFoodData().getFoodLevel();
-            bar(graphics, right, ry, food / 20f, player.hasEffect(MobEffects.HUNGER) ? FOOD_HUNGER_EFFECT : FOOD);
-            label(graphics, mc, right, ry, food + "/20");
-            hovers.add(new Hover(right, ry, List.of(Component.translatable("gui.roll_mod.bar.hunger", food, 20),
-                    Component.translatable("gui.roll_mod.bar.saturation",
-                            number(player.getFoodData().getSaturationLevel())).withStyle(ChatFormatting.GRAY))));
+            int maxFood = HungerScaling.maxFood(player);
+            int base = FoodConstants.MAX_FOOD;
+            // As health with absorption: the bar holds vanilla's 20, and food past it (the extra bars of HungerScaling)
+            // lies over it from the left as diagonal gold strips, filling the bar when the whole stomach is full.
+            int baseFood = Math.min(food, base);
+            int extra = Math.max(0, food - base);
+            bar(graphics, right, ry, baseFood / (float) base, player.hasEffect(MobEffects.HUNGER) ? FOOD_HUNGER_EFFECT : FOOD);
+            if (extra > 0 && maxFood > base) {
+                stripes(graphics, right, ry, Math.min(WIDTH - 2, Math.round((WIDTH - 2) * extra / (float) (maxFood - base))), ABSORPTION);
+            }
+            // The extra counts into the number (80/20, as 28/20 for health); the hover splits the two.
+            label(graphics, mc, right, ry, food + "/" + base);
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.translatable("gui.roll_mod.bar.hunger", baseFood, base));
+            if (maxFood > base) {
+                lines.add(Component.translatable("gui.roll_mod.bar.extra_hunger", extra, maxFood - base).withStyle(ChatFormatting.GOLD));
+            }
+            lines.add(Component.translatable("gui.roll_mod.bar.saturation",
+                    number(player.getFoodData().getSaturationLevel())).withStyle(ChatFormatting.GRAY));
+            hovers.add(new Hover(right, ry, lines));
         }
         gui.rightHeight += ROW;
 
@@ -221,6 +230,18 @@ public final class StatusBars {
     private static void label(GuiGraphics graphics, Minecraft mc, int x, int y, String text) {
         int w = mc.font.width(text);
         graphics.drawString(mc.font, text, x + (WIDTH - w) / 2, y, 0xFFFFFFFF, true); // 1px higher than before, so the digits sit centred in the bar
+    }
+
+    /** Diagonal strips over a bar's first {@code width} inner pixels: two of colour, two of gap, rising to the right. */
+    private static void stripes(GuiGraphics graphics, int x, int y, int width, int color) {
+        for (int c = 0; c < width; c++) {
+            for (int r = 0; r < HEIGHT - 2; r++) {
+                if (Math.floorMod(c + r, 4) < 2) {
+                    int px = x + 1 + c, py = y + HEIGHT - 2 - r;
+                    graphics.fill(px, py, px + 1, py + 1, color);
+                }
+            }
+        }
     }
 
     private static void bar(GuiGraphics graphics, int x, int y, float fraction, int color) {

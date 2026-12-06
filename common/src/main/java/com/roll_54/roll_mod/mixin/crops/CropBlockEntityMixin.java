@@ -15,6 +15,7 @@ import com.roll_54.roll_mod.compat.argicraft.AgriCropNutrition;
 import com.roll_54.roll_mod.compat.argicraft.AgriHerbicide;
 import com.roll_54.roll_mod.compat.argicraft.CropBreeding;
 import com.roll_54.roll_mod.compat.argicraft.CropBreedingSettings;
+import com.roll_54.roll_mod.compat.argicraft.CrossBreedOdds;
 import com.roll_54.roll_mod.compat.argicraft.WeedResistant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -156,7 +157,8 @@ public abstract class CropBlockEntityMixin implements AgriHerbicide, AgriCropNut
      * fine, red when something is missing — and AgriCraft's own lines coloured too
      * ({@link #roll_mod$colourAgriCraftLines}). Since 4.0.24 the overlay re-wraps lines as plain text
      * and drops their colours; {@code MagnifyingGlassOverlayColourMixin} (client) keeps them. On cross
-     * sticks it shows what the two neighbours that would be picked as parents would give a child.
+     * sticks it shows what the two neighbours that would be picked as parents would give a child, and
+     * with a Crop Analyzer implant the odds of each outcome per growth tick ({@link CrossBreedOdds}).
      */
     @Inject(method = "addMagnifyingTooltip", at = @At("TAIL"))
     private void roll_mod$addCropTooltip(List<Component> tooltip, boolean isPlayerSneaking, CallbackInfo ci) {
@@ -168,6 +170,9 @@ public abstract class CropBlockEntityMixin implements AgriHerbicide, AgriCropNut
         }
         if (this.isCrossCropSticks()) {
             roll_mod$addBreedingPreview(self, tooltip);
+            if (CrossBreedOdds.shouldShow()) {
+                CrossBreedOdds.addTooltip(self, tooltip);
+            }
             return;
         }
         if (!self.hasPlant()) {
