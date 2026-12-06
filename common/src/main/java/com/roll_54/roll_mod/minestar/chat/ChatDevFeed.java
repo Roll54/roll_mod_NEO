@@ -63,12 +63,18 @@ public final class ChatDevFeed {
     private static int windowCount;
     private static int skipped;
 
+    /** @deprecated the DEV tab was removed; kept so the feed can come back without rewriting it. */
+    @Deprecated
+    private static final boolean FEED_ENABLED = false;
+
     private ChatDevFeed() {}
 
     /* --------------------------------------------------- feed --------------------------------------------------- */
 
     /** Sends {@code line} to every staff member online. Server thread only. */
     public static void deliver(Component line) {
+        // The Команди (DEV) chat tab is gone, so the feed has nowhere to show: nothing is sent.
+        if (!FEED_ENABLED) return;
         MinecraftServer current = server;
         if (current == null) return;
         for (ServerPlayer player : current.getPlayerList().getPlayers()) {

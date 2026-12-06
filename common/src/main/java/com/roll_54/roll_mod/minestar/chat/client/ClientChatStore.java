@@ -183,6 +183,13 @@ public final class ClientChatStore {
             var team = api.getClientManager().selfTeam();
             return team != null && team.isPartyTeam() && team.getMembers().contains(id);
         }
+
+        static boolean inParty() {
+            var api = dev.ftb.mods.ftbteams.api.FTBTeamsAPI.api();
+            if (!api.isClientManagerLoaded()) return false;
+            var team = api.getClientManager().selfTeam();
+            return team != null && team.isPartyTeam();
+        }
     }
 
     /** The channel a line Xaero's minimap is turning into its own goes to, while it does. */
@@ -249,10 +256,11 @@ public final class ClientChatStore {
                 return ChatChannel.PM;
             }
             // "[Name: did something]", the echo of other operators' commands.
-            if (key.equals("chat.type.admin") && devAccess) return ChatChannel.DEV;
+            // Was the Команди (DEV) tab, now gone: other operators' command echoes go to Система.
+            if (key.equals("chat.type.admin") && devAccess) return ChatChannel.SPAM;
         }
         // KubeJS's own lines — reload results, script errors, /kubejs answers — are staff business.
-        if (devAccess && isKubeJs(message)) return ChatChannel.DEV;
+        if (devAccess && isKubeJs(message)) return ChatChannel.SPAM;
         // Advancements, deaths, joins and leaves, announcements and everything else.
         return ChatChannel.SPAM;
     }
@@ -490,9 +498,31 @@ public final class ClientChatStore {
         return false;
     }
 
+    /** Whether the chat screen is open; closed, the chat shows the All tab whatever tab is picked. */
+    private static boolean open;
+
+    /** The chat screen opened or closed: the lines shown follow. */
+    public static void setOpen(boolean isOpen) {
+        if (open == isOpen) return;
+        open = isOpen;
+        rebuild();
+    }
+
+    /** Whether the player is in an FTB Teams party team, which the team chat tab is for. */
+    public static boolean inPartyTeam() {
+        if (!ModList.get().isLoaded("ftbteams")) return false;
+        try {
+            return Teams.inParty();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** Whether the current view shows a line of {@code channel}. */
     private static boolean shows(ChatChannel channel) {
         ChatChannelState state = ChatChannelState.get();
+        // Closed: the lines over the game are All's, so nothing new is missed in another tab.
+        if (!open) return state.inAll(channel);
         ChatButton view = state.view();
         // All shows every channel the player has not taken out of it (Spam and DEV, by default).
         if (ChatButton.ALL.equals(view.id())) return state.inAll(channel);

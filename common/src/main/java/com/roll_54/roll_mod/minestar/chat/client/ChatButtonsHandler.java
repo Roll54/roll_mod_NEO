@@ -79,6 +79,8 @@ public final class ChatButtonsHandler {
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof ChatScreen screen)) return;
+        // Open: the chat shows the picked tab again (closed, it showed All).
+        ClientChatStore.setOpen(true);
         Font font = Minecraft.getInstance().font;
 
         // Laid out in rows first, wrapping before the screen edge; the last row sits just above the
@@ -122,19 +124,13 @@ public final class ChatButtonsHandler {
     }
 
     /**
-     * The visible buttons, the DEV ("Команди") tab always last — whatever order the player saved —
-     * and only for operators, whom the server told so at login.
+     * The visible buttons, in the player's order. The FTB team's tab only while the player is in a party team; the
+     * Команди (DEV) tab is gone for everyone.
      */
     private static List<ChatButton> tabs() {
         List<ChatButton> tabs = new ArrayList<>(ChatChannelState.get().visible());
-        ChatButton dev = null;
-        for (ChatButton button : tabs) {
-            if (button.channel() == ChatChannel.DEV) dev = button;
-        }
-        if (dev != null) {
-            tabs.remove(dev);
-            if (ClientChatStore.devAccess()) tabs.add(dev);
-        }
+        tabs.removeIf(button -> button.channel() == ChatChannel.DEV
+                || button.channel() == ChatChannel.TEAM && !ClientChatStore.inPartyTeam());
         return tabs;
     }
 
@@ -164,6 +160,12 @@ public final class ChatButtonsHandler {
             if (child instanceof EditBox box) return box;
         }
         return null;
+    }
+
+    /** Closed: the chat behind the game shows All, whatever tab was picked. */
+    @SubscribeEvent
+    public static void onScreenClosing(ScreenEvent.Closing event) {
+        if (event.getScreen() instanceof ChatScreen) ClientChatStore.setOpen(false);
     }
 
     @SubscribeEvent

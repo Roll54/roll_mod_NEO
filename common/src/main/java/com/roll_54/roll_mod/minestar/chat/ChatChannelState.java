@@ -28,14 +28,15 @@ import java.util.Set;
  */
 public final class ChatChannelState {
 
-    private static final int VERSION = 1;
+    /** 2: the tab order Усе, Глобальний, Локальний, Команда, Система, ПП, Торговий; no Команди (DEV) tab; Система in All. */
+    private static final int VERSION = 2;
     /**
      * The order a fresh config starts with. A saved file keeps its own order: {@link #load} appends
      * any built-in it does not list after the player's buttons, visible until the player hides it.
      */
     private static final List<ChatButton> BUILT_INS = List.of(
-            ChatButton.ALL_BUTTON, ChatButton.LOCAL_BUTTON, ChatButton.GLOBAL_BUTTON, ChatButton.TEAM_BUTTON, ChatButton.PM_BUTTON,
-            ChatButton.TRADE_BUTTON, ChatButton.SPAM_BUTTON, ChatButton.DEV_BUTTON);
+            ChatButton.ALL_BUTTON, ChatButton.GLOBAL_BUTTON, ChatButton.LOCAL_BUTTON, ChatButton.TEAM_BUTTON, ChatButton.SPAM_BUTTON,
+            ChatButton.PM_BUTTON, ChatButton.TRADE_BUTTON);
 
     private static ChatChannelState instance;
 
@@ -50,7 +51,7 @@ public final class ChatChannelState {
      * Channels the All tab leaves out, set apart from {@link #hidden}: a channel can have no button over the
      * chat box and still show in All, or the other way round. Spam and DEV start out of All.
      */
-    private final Set<String> notInAll = new HashSet<>(Set.of(ChatChannel.SPAM.id(), ChatChannel.DEV.id()));
+    private final Set<String> notInAll = new HashSet<>(Set.of(ChatChannel.DEV.id()));
     /** The built-in button whose channel the chat shows; always All while a custom one sends. */
     private String view = ChatButton.ALL;
     /** The button messages go through: a built-in or a custom one. */
@@ -362,6 +363,20 @@ public final class ChatChannelState {
                 // Files from before the separate setting: All left out the unticked buttons, so it still does.
                 state.notInAll.addAll(state.hidden);
             }
+            int version = json.has("version") ? json.get("version").getAsInt() : 1;
+            if (version < 2) {
+                // The built-in tabs in the new order (the player's own buttons after them), Система back in All.
+                List<ChatButton> custom = new ArrayList<>();
+                for (ChatButton button : state.order) if (button.custom()) custom.add(button);
+                state.order.clear();
+                state.order.addAll(BUILT_INS);
+                state.order.addAll(custom);
+                state.notInAll.remove(ChatChannel.SPAM.id());
+            }
+            // The Команди (DEV) tab is gone: its lines stay out of All too, and the chat never opens on it.
+            state.notInAll.add(ChatChannel.DEV.id());
+            if (ChatChannel.DEV.id().equals(state.view)) state.view = ChatButton.ALL;
+            if (ChatChannel.DEV.id().equals(state.send)) state.send = ChatButton.ALL;
         } catch (RuntimeException e) {
             RollMod.LOGGER.warn("[Chat] {} is malformed; using the default chat buttons", file(), e);
             return new ChatChannelState();
