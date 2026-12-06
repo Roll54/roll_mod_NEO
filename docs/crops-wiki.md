@@ -190,7 +190,9 @@ weeds when weeds are on). Upstream also runs it once per fertilizer potency step
 boosted = min(max, round(F × mutation_chance_multiplier))      (config, default 1.2)
 picked if nextInt(max) < boosted   → F1…F10: 10, 20, 40, 50, 60, 70, 80, 100, 100, 100 %
 ```
-At multiplier 1.0 this is the old `F/10`. The multiplier does **not** scale mutation JSON `chance`.
+At multiplier 1.0 this is the old `F/10`. The multiplier does **not** scale mutation JSON `chance` (roll_mod's own ×2
+does, below). roll_mod doesn't change this roll: with F1 parents a cross happens on only 1 % of breeding ticks, so
+Fertility is usually what limits breeding.
 
 | Surviving parents | Result |
 |---|---|
@@ -206,8 +208,11 @@ existing weeds are kept. With `compat.mysticalagriculture_cloning` *(4.0.24, def
 ### Species
 1. Take a random allele (50/50 dominant/recessive) from each parent: A and B.
 2. Find mutations whose parents are `{A, B}` in either order (skipping mutations whose child or parents don't
-   exist as plants, *4.0.24*); pick one at random.
-3. If `mutation.chance > random`, the pair becomes (child, random of A/B); else (A, B).
+   exist as plants, *4.0.24*); pick one — not evenly: of n candidates the k-th (from 0) wins ½^(n−k), the first
+   ½^(n−1).
+3. If `mutation.chance > random`, the pair becomes (child, random of A/B); else (A, B), and the child's species is
+   the dominant one of A/B (higher complexity, then the id sorted first) — so a failed cross of two species looks
+   like a clone of one parent (pumpkin + wheat → pumpkin).
 
 **Mutativity does not affect species mutation** — only the mutation JSON `chance` does.
 
@@ -332,7 +337,7 @@ Plant tags (for fertilizer `neutral_on`/`negative_on`): `data/<ns>/tags/agricraf
 | `growth_chance` | double | yes | – | base growth chance (§2) |
 | `growth_bonus` | double | yes | – | per Growth point (§2) |
 | `cloneable` | bool | yes | – | allows single-parent cloning |
-| `spread_chance` | double | yes | – | clone chance (§4) |
+| `spread_chance` | double | yes | – | clone chance (§4); **roll_mod doubles it in Java, capped at 1** |
 | `fireproof` | bool | no | `false` | seed item entities immune to fire |
 | `products` | AgriProduct list | no | `[]` | harvest drops |
 | `clip_products` | AgriProduct list | no | `[]` | clipper drops; empty = plant can't be clipped *(4.0.24)* |
@@ -424,7 +429,8 @@ invalid values are dropped silently.
 
 ### 8.5 Mutation
 Exactly four required fields, **no conditions**; parents match in either order. *(4.0.24)* a mutation whose child or
-parents don't exist as plants is ignored.
+parents don't exist as plants is ignored. **roll_mod doubles `chance` in Java, capped at 1** (§4): write the
+half of what you want (0.5 = always).
 ```json
 { "child": "minecraft:carrot", "parent1": "minecraft:wheat", "parent2": "minecraft:potato", "chance": 0.75 }
 ```
@@ -516,7 +522,7 @@ stats 1.
 | `override_vanilla_farming` | true | vanilla seeds with `override_planting` plant AgriCraft crops |
 | `converts_seed_only_in_analyzer` | false | disables in-world vanilla-seed conversion |
 | `growth_multiplier` | 1.0 (0–3) | scales only the Growth-bonus part |
-| `mutation_chance_multiplier` *(4.0.24)* | 1.2 (0–5) | scales the fertility parent roll (§4), not mutation chances |
+| `mutation_chance_multiplier` *(4.0.24)* | 1.2 (0–5) | scales the fertility parent roll (§4), not mutation chances (those are ×2 in Java) |
 | `allow_grass_drop_resets` *(4.0.24)* | true | grass loot modifier may clear vanilla grass drops (§5) |
 | `only_mature_seed_drops` | false | seed drops only from mature crops |
 | `disable_weeds` | false | turns weeds off |
@@ -709,6 +715,8 @@ and the controller draws the geo model; the plant is drawn at its stage in the a
     had ≥ 1000 mutagen. A mutation hit only replaces the plain child, so the overall chance doesn't change with
     mutagen.
 
+  All chances shown are after roll_mod's ×2 on `spread_chance` and mutation `chance` (§4).
+
   q is exact, not sampled: every subset of the mature neighbours' fertility rolls (§4), the 4 species-allele pairs,
   AgriCraft's random pick among several mutations of one pair (the k-th of n wins ½^(n−k), the first ½^(n−1)) and
   each mutation's `chance`. The server sends the client `randomTickSpeed` and the AgriCraft config it uses
@@ -831,7 +839,7 @@ and `harvest_stage` 4 unless noted (spread is doubled in Java, §4). Soil = humi
 ### Mutations (`roll_mod`, chance 0.5 unless noted — doubled in Java, so 0.5 always hits, §4)
 | Child | Parents |
 |---|---|
-| cotton | hops + allium (0.25) |
+| cotton | hops + allium (0.25 → 0.5) |
 | fluorite_pineapple | iceberg_mint + sweet_berries |
 | green_bell_pepper | wild_bell_pepper + cactus |
 | hops | wheat + iceberg_mint |
@@ -839,12 +847,15 @@ and `harvest_stage` 4 unless noted (spread is doubled in Java, §4). Soil = humi
 | latex_dandelion | dandelion + dandelion |
 | magnetite_spinach | iceberg_mint + green_bell_pepper |
 | nikelia | stonelia + sulfur_berry |
-| onion | potato + allium (0.25) |
+| onion | potato + allium (0.25 → 0.5) |
 | red_bell_pepper | wild_bell_pepper + red_tulip |
-| rutile_bell_pepper | yellow_bell_pepper + magnetite_spinach (0.01) |
+| rutile_bell_pepper | yellow_bell_pepper + magnetite_spinach (0.01 → 0.02) |
 | stonelia | nether_wart + melon |
 | sulfur_berry_coffee | coffee + sulfur_berry |
 | yellow_bell_pepper | wild_bell_pepper + orange_tulip |
+
+None is flagged `needs_mutagen` yet, so none needs mutagen. AgriCraft's own mutations (e.g. dandelion = pumpkin +
+wheat, 0.75 → always) and the compat packs' (§8.8) are doubled too.
 
 Cabbage, coffee, rice, sulfur_berry, tomato and wild_bell_pepper have no mutation (planted from seed).
 The 8 newer peppers (wild_pale, wild_dark, orange, white, pink, black, purple, blue) have **no mutation and no
