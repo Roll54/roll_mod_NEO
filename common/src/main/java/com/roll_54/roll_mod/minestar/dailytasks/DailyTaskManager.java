@@ -751,8 +751,11 @@ public final class DailyTaskManager {
         if (!gs.claimedBy.get(index).add(player.getUUID())) return ClaimResult.ALREADY_CLAIMED;
 
         state.tasksDone.merge(player.getUUID(), 1, Integer::sum);
-        // Every claimed daily task is worth battle pass points too.
-        com.roll_54.roll_mod.minestar.battlepass.BattlePassService.onDailyClaimed(player);
+        // Every claimed daily task is worth battle pass points too — once per task: the pass's points are the FTB
+        // team's, the same group the task's progress is, so only the first member to claim it adds them.
+        if (gs.claimedBy.get(index).size() == 1) {
+            com.roll_54.roll_mod.minestar.battlepass.BattlePassService.onDailyClaimed(player);
+        }
         state.setDirty();
         DailyTaskStatus.markDirty();
         // The same draw the row has been advertising all day, plus the flat currency payout. Paid
