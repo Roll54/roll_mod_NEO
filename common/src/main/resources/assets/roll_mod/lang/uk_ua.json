@@ -3914,5 +3914,6 @@
   "gui.roll_mod.tasks.admin.f.weekly": "Тижневе",
   "gui.roll_mod.tasks.admin.f.seasonal": "Сезонне",
   "gui.roll_mod.dailies.admin.starcoins": "Старкоїни за завдання",
-  "gui.roll_mod.dailies.admin.starcoins_base": "Спочатку"
+  "gui.roll_mod.dailies.admin.starcoins_base": "Спочатку",
+  "msg.roll_mod.villagers.claimed": "Цей селянин у чужому приваті: забрати його не можна."
 }

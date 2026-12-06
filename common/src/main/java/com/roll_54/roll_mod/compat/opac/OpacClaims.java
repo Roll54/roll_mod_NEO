@@ -24,7 +24,30 @@ public final class OpacClaims {
         }
     }
 
+    /**
+     * Whether {@code player} may touch what stands at {@code pos}: the chunk is nobody's claim, or OPAC gives them
+     * access there (their own, their party's, an ally's). True without OPAC.
+     */
+    public static boolean mayAccess(net.minecraft.server.level.ServerPlayer player, ServerLevel level,
+                                    net.minecraft.core.BlockPos pos) {
+        if (!ModList.get().isLoaded("openpartiesandclaims")) return true;
+        try {
+            return Api.mayAccess(player, level, pos);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     private static final class Api {
+        static boolean mayAccess(net.minecraft.server.level.ServerPlayer player, ServerLevel level,
+                                 net.minecraft.core.BlockPos pos) {
+            var api = OpenPACServerAPI.get(level.getServer());
+            var dimension = level.dimension().location();
+            int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
+            if (api.getServerClaimsManager().get(dimension, cx, cz) == null) return true;
+            return api.getChunkProtection().hasChunkAccess(player, dimension, cx, cz);
+        }
+
         static boolean claimedNear(ServerLevel level, int chunkX, int chunkZ, int margin) {
             IServerClaimsManagerAPI claims = OpenPACServerAPI.get(level.getServer()).getServerClaimsManager();
             var dimension = level.dimension().location();

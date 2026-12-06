@@ -3919,5 +3919,6 @@
   "gui.roll_mod.tasks.admin.f.weekly": "Weekly",
   "gui.roll_mod.tasks.admin.f.seasonal": "Seasonal",
   "gui.roll_mod.dailies.admin.starcoins": "Starcoins per task",
-  "gui.roll_mod.dailies.admin.starcoins_base": "At the start"
+  "gui.roll_mod.dailies.admin.starcoins_base": "At the start",
+  "msg.roll_mod.villagers.claimed": "This villager is in someone else's claim: it cannot be taken."
 }
