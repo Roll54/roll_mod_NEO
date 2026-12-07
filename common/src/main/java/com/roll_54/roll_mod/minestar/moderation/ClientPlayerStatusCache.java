@@ -18,6 +18,8 @@ import java.util.List;
 public final class ClientPlayerStatusCache {
 
     public static volatile int WARNS;
+    /** Automatic warnings (the chat filter), counted apart: three earn a day's mute. */
+    public static volatile int AUTO_WARNS;
     public static volatile int UNREAD_LETTERS;
     public static volatile boolean MODERATOR;
     /** Daily tasks finished but not collected, plus one for an uncollected bonus. */
@@ -42,6 +44,7 @@ public final class ClientPlayerStatusCache {
 
     public static void accept(SyncPlayerStatusPacket payload) {
         WARNS = payload.warns();
+        AUTO_WARNS = payload.autoWarns();
         UNREAD_LETTERS = payload.unreadLetters();
         MODERATOR = payload.moderator();
         DAILY_CLAIMABLE = payload.dailyClaimable();
@@ -116,6 +119,10 @@ public final class ClientPlayerStatusCache {
         if (WARNS > 0) {
             lines.add(Component.translatable("gui.roll_mod.hub.status.warns", WARNS,
                     ModerationService.WARNS_BEFORE_BAN).withStyle(ChatFormatting.GRAY));
+        }
+        if (AUTO_WARNS > 0) {
+            lines.add(Component.translatable("gui.roll_mod.hub.status.autoWarns", AUTO_WARNS,
+                    ModerationService.AUTO_WARNS_BEFORE_MUTE).withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }

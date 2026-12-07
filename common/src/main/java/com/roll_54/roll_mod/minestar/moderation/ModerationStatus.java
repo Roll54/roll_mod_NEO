@@ -26,6 +26,7 @@ public final class ModerationStatus {
                 : Math.max(1L, mute.remaining(System.currentTimeMillis()));
         PacketDistributor.sendToPlayer(player, new SyncPlayerStatusPacket(
                 WarnStore.count(player.getUUID()),
+                WarnStore.autoCount(player.getUUID()),
                 muteRemaining,
                 LetterService.unread(player),
                 ModerationPermissions.canModerate(player),

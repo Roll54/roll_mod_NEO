@@ -101,10 +101,8 @@ public final class ModerationCommands {
     }
 
     private static int clearWarns(CommandSourceStack source, ServerPlayer target) {
-        int cleared = WarnStore.clear(target.getUUID());
-        ModerationStatus.sendTo(target);
-        ModerationLog.append(source.getTextName(), "cleared warnings for",
-                target.getGameProfile().getName(), cleared + " removed");
+        int cleared = ModerationService.clearWarns(source.getServer(), source.getTextName(), target.getUUID(),
+                target.getGameProfile().getName(), null);
         source.sendSuccess(() -> Component.translatable("msg.roll_mod.moderation.warnsCleared",
                 target.getGameProfile().getName(), cleared), true);
         return cleared;

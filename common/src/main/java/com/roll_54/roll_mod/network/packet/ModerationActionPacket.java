@@ -22,8 +22,8 @@ import java.util.UUID;
 /**
  * Client → server: every button on the moderation tab.
  *
- * <p>Sent optimistically. The handler re-checks the permission for each action — mute and warn need
- * {@code canModerate}, ban, unban, clearing warnings and the whitelist need the stricter {@code canBan}, because closing
+ * <p>Sent optimistically. The handler re-checks the permission for each action — mute, warn and
+ * clearing automatic warnings need {@code canModerate}; ban, unban, clearing moderators' warnings and the whitelist need the stricter {@code canBan}, because closing
  * the server kicks everyone — so a spoofed packet from a player who cannot see the tab does nothing.
  *
  * @param millis a duration for mute and ban ({@code 0} = no end); for {@link Action#SET_WHITELIST},
@@ -36,7 +36,7 @@ public record ModerationActionPacket(Action action, UUID target, long millis, St
         implements CustomPacketPayload {
 
     /** Append only: the codec sends the ordinal. */
-    public enum Action { MUTE, UNMUTE, WARN, BAN, UNBAN, SET_WHITELIST, SET_WHITELIST_MESSAGE, CLEAR_WARNS }
+    public enum Action { MUTE, UNMUTE, WARN, BAN, UNBAN, SET_WHITELIST, SET_WHITELIST_MESSAGE, CLEAR_WARNS, CLEAR_AUTO_WARNS }
 
     /** Room for {@link #MAX_RULES} comma-joined rule ids. */
     private static final int MAX_RULE = 256;
@@ -153,7 +153,11 @@ public record ModerationActionPacket(Action action, UUID target, long millis, St
                     ? Component.translatable("msg.roll_mod.moderation.unbanned", targetName)
                     : Component.translatable("msg.roll_mod.moderation.notBanned", targetName));
             case CLEAR_WARNS -> tell(moderator, Component.translatable("msg.roll_mod.moderation.warnsCleared",
-                    targetName, ModerationService.clearWarns(moderator.server, moderatorName, p.target, targetName)));
+                    targetName, ModerationService.clearWarns(moderator.server, moderatorName, p.target, targetName,
+                            false)));
+            case CLEAR_AUTO_WARNS -> tell(moderator, Component.translatable("msg.roll_mod.moderation.autoWarnsCleared",
+                    targetName, ModerationService.clearWarns(moderator.server, moderatorName, p.target, targetName,
+                            true)));
             case SET_WHITELIST -> {
                 boolean close = p.millis != 0L;
                 if (close == WhitelistStore.enabled()) return;

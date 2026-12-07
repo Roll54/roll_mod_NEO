@@ -600,7 +600,8 @@ public final class ModerationTab {
                             .append(ClientModerationCache.MAY_INV_EDIT).append('|');
                     for (ClientModerationCache.Row row : shown) {
                         sig.append(row.row().id()).append(row.row().online() ? '+' : '-')
-                                .append(row.row().warns()).append(row.muted(now) ? 'm' : '_')
+                                .append(row.row().warns()).append('/').append(row.row().autoWarns())
+                                .append(row.muted(now) ? 'm' : '_')
                                 .append(row.banned(now) ? 'b' : '_').append(';');
                     }
                     if (!sig.toString().equals(listSig[0])) {
@@ -746,7 +747,7 @@ public final class ModerationTab {
 
     /** Has a record: at least one warning, or a mute or ban still running. */
     private static boolean punished(ClientModerationCache.Row row, long now) {
-        return row.row().warns() > 0 || row.muted(now) || row.banned(now);
+        return row.row().warns() > 0 || row.row().autoWarns() > 0 || row.muted(now) || row.banned(now);
     }
 
     private static Component presenceLabel(int presence) {
@@ -796,6 +797,10 @@ public final class ModerationTab {
                         row.warns() >= ModerationService.WARNS_BEFORE_BAN - 1
                                 ? ChatFormatting.RED : ChatFormatting.GOLD));
             }
+            if (row.autoWarns() > 0) {
+                // Automatic warnings: "A" for auto, in aqua so they never read as the ban-bound ones.
+                text.append(Component.literal(" A" + row.autoWarns()).withStyle(ChatFormatting.AQUA));
+            }
             if (entry.muted(now)) text.append(Component.literal(" M").withStyle(ChatFormatting.YELLOW));
             if (entry.banned(now)) text.append(Component.literal(" B").withStyle(ChatFormatting.DARK_RED));
 
@@ -840,6 +845,10 @@ public final class ModerationTab {
                 Component.literal(String.valueOf(row.warns())).withStyle(row.warns() > 0
                         ? ChatFormatting.GOLD : ChatFormatting.WHITE),
                 ModerationService.WARNS_BEFORE_BAN), 4));
+        detail.addChild(line(Component.translatable("gui.roll_mod.hub.moderation.autoWarns",
+                Component.literal(String.valueOf(row.autoWarns())).withStyle(row.autoWarns() > 0
+                        ? ChatFormatting.AQUA : ChatFormatting.WHITE),
+                ModerationService.AUTO_WARNS_BEFORE_MUTE), 0));
 
         long muteLeft = ClientModerationCache.Row.left(entry.muteUntil(), now);
         detail.addChild(line(Component.translatable("gui.roll_mod.hub.moderation.mute",
@@ -925,7 +934,7 @@ public final class ModerationTab {
             } else {
                 actions.addChild(action("gui.roll_mod.hub.moderation.ban.button", () -> ban.open(row)));
             }
-            // Clearing warnings undoes the three-strike count, so it sits with ban (canBan) and asks first.
+            // Clearing moderators' warnings undoes the count toward a ban, so it sits with ban (canBan) and asks first.
             if (row.warns() > 0) {
                 actions.addChild(action("gui.roll_mod.hub.moderation.clearWarns", () ->
                         ban.confirmer.ask(Component.translatable("gui.roll_mod.hub.confirm.clearWarns",
@@ -934,6 +943,15 @@ public final class ModerationTab {
                                 () -> PacketDistributor.sendToServer(ModerationActionPacket.of(
                                         Action.CLEAR_WARNS, row.id(), 0L, "", "")))));
             }
+        }
+        // Automatic warnings lead to a mute at most, so any moderator may clear them (still asked first).
+        if (row.autoWarns() > 0) {
+            actions.addChild(action("gui.roll_mod.hub.moderation.clearAutoWarns", () ->
+                    ban.confirmer.ask(Component.translatable("gui.roll_mod.hub.confirm.clearAutoWarns",
+                                    row.name(), row.autoWarns()),
+                            Component.translatable("gui.roll_mod.hub.confirm.clearWarns.button"),
+                            () -> PacketDistributor.sendToServer(ModerationActionPacket.of(
+                                    Action.CLEAR_AUTO_WARNS, row.id(), 0L, "", "")))));
         }
         detail.addChild(actions);
     }

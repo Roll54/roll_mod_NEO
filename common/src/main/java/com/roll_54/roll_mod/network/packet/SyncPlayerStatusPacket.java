@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * with no end — so the client's clock never has to agree with the server's. The cache turns it into
  * a local deadline on receipt.
  */
-public record SyncPlayerStatusPacket(int warns, long muteRemaining, int unreadLetters,
+public record SyncPlayerStatusPacket(int warns, int autoWarns, long muteRemaining, int unreadLetters,
                                      boolean moderator, int dailyClaimable, boolean mayBack) implements CustomPacketPayload {
 
     public static final Type<SyncPlayerStatusPacket> TYPE = new Type<>(RollMod.id("sync_player_status"));
@@ -24,6 +24,7 @@ public record SyncPlayerStatusPacket(int warns, long muteRemaining, int unreadLe
 
     private static void encode(RegistryFriendlyByteBuf buf, SyncPlayerStatusPacket payload) {
         buf.writeVarInt(payload.warns());
+        buf.writeVarInt(payload.autoWarns());
         buf.writeVarLong(payload.muteRemaining() + 1L);   // +1 so the -1 sentinel stays a varlong
         buf.writeVarInt(payload.unreadLetters());
         buf.writeBoolean(payload.moderator());
@@ -32,7 +33,7 @@ public record SyncPlayerStatusPacket(int warns, long muteRemaining, int unreadLe
     }
 
     private static SyncPlayerStatusPacket decode(RegistryFriendlyByteBuf buf) {
-        return new SyncPlayerStatusPacket(buf.readVarInt(), buf.readVarLong() - 1L,
+        return new SyncPlayerStatusPacket(buf.readVarInt(), buf.readVarInt(), buf.readVarLong() - 1L,
                 buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
     }
 

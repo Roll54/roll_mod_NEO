@@ -181,7 +181,7 @@ public final class ModerationViewers {
     private static ModerationRow row(UUID id, String name, boolean online, long now) {
         MuteStore.Mute mute = MuteStore.mute(id);
         BanStore.Ban ban = BanStore.ban(id);
-        return new ModerationRow(id, name, online, WarnStore.count(id),
+        return new ModerationRow(id, name, online, WarnStore.count(id), WarnStore.autoCount(id),
                 mute == null ? ModerationRow.NONE : ModerationRow.wire(mute.remaining(now)),
                 ban == null ? ModerationRow.NONE : ModerationRow.wire(ban.remaining(now)),
                 // The rule travels as its id; the client words it in its own language.

@@ -55,7 +55,7 @@ public record SyncModerationPacket(boolean allowed, boolean mayBan, boolean mayW
         buf.writeVarInt(rows);
         for (int i = 0; i < rows; i++) {
             ModerationRow row = p.rows.get(i);
-            new ModerationRow(row.id(), clamp(row.name(), 64), row.online(), row.warns(),
+            new ModerationRow(row.id(), clamp(row.name(), 64), row.online(), row.warns(), row.autoWarns(),
                     row.muteRemaining(), row.banRemaining(), clamp(row.banRule(), 32),
                     clamp(row.banReason(), 256)).encode(buf);
         }

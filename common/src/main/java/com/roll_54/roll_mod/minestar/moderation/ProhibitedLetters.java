@@ -16,8 +16,9 @@ import java.util.Set;
 
 /**
  * Letters no chat message may contain. They only exist in Russian, so a message with one breaks rule
- * {@value #RULE} (no Russian in public chats): it is never sent, and its author gets a real warning
- * from {@code "server"} — counted toward {@link ModerationService#WARNS_BEFORE_BAN} like any other.
+ * {@value #RULE} (no Russian in public chats): it is never sent, and its author gets an automatic warning
+ * from {@code "server"} — counted apart from moderators' ones, toward {@link ModerationService#AUTO_WARNS_BEFORE_MUTE}
+ * (a day's mute, never a ban).
  *
  * <p>Covers every way a player talks: the channel commands the chat buttons send ({@code /gc},
  * {@code /lc}, {@code /fc}, {@code /tc}), private and emote commands ({@link #CHAT_COMMANDS}), and
@@ -80,6 +81,6 @@ public final class ProhibitedLetters {
         String typed = Character.toString(letter);
         player.sendSystemMessage(Component.translatable("msg.roll_mod.moderation.prohibited_letter", typed)
                 .withStyle(ChatFormatting.RED));
-        ModerationService.warn("server", player, RULE, "auto: prohibited letter '" + typed + "' in " + where);
+        ModerationService.warn("server", player, RULE, "auto: prohibited letter '" + typed + "' in " + where, true);
     }
 }

@@ -18,10 +18,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Kept in {@code minestar/warns.json} beside the mutes, so a warning can be read — or taken back
  * — by editing a file when nobody with the command is online.
  *
+ * <p>Two kinds, kept apart by {@link Warn#auto()}: a moderator's warnings, three of which earn a day's ban, and
+ * automatic ones (the server's chat filter), three of which earn a day's mute and never a ban.
+ *
  * <p><b>Warnings never expire with time.</b> {@link Warn} carries no {@code expired(now)} and this class
- * carries no sweeper. They are cleared only by a moderator, or by the day's ban the third warning earns, which
- * clears them so the player returns with a clean count — see {@code ModerationService.warn}, which owns that rule;
- * this class only remembers.
+ * carries no sweeper. They are cleared only by a moderator, or by the punishment the third warning of a kind earns,
+ * which clears that kind — see {@code ModerationService.warn}, which owns those rules; this class only remembers.
  *
  * <p>The player's last known name is stored alongside, so the moderation list can show a warned
  * player who is offline without a profile lookup.
@@ -35,7 +37,13 @@ public final class WarnStore {
      * {@code note} whatever they typed. All three are for whoever reads the file; the code only
      * counts them.
      */
-    public record Warn(long at, String by, String rule, String note) {}
+    public record Warn(long at, String by, String rule, String note, boolean auto) {
+
+        /** A moderator's warning. */
+        public Warn(long at, String by, String rule, String note) {
+            this(at, by, rule, note, false);
+        }
+    }
 
     /** Per player: their last known name, and every warning in the order they were given. */
     private record Record(String name, List<Warn> warns) {}
@@ -45,11 +53,26 @@ public final class WarnStore {
 
     private WarnStore() {}
 
-    /** How many warnings this player has. Never goes down on its own. */
+    /** How many moderators' warnings this player has (the ones that lead to a ban). */
     public static int count(UUID player) {
+        return count(player, false);
+    }
+
+    /** How many automatic warnings this player has (the ones that lead to a day's mute, never a ban). */
+    public static int autoCount(UUID player) {
+        return count(player, true);
+    }
+
+    /** How many warnings of one kind this player has. */
+    public static int count(UUID player, boolean auto) {
         load();
         Record record = WARNS.get(player);
-        return record == null ? 0 : record.warns().size();
+        if (record == null) return 0;
+        int n = 0;
+        for (Warn warn : record.warns()) {
+            if (warn.auto() == auto) n++;
+        }
+        return n;
     }
 
     /** Every warning, oldest first. */
@@ -66,7 +89,7 @@ public final class WarnStore {
         return record == null ? "" : record.name();
     }
 
-    /** Records a warning and returns the player's new total. */
+    /** Records a warning and returns the player's new total of that kind (automatic or a moderator's). */
     public static synchronized int add(UUID player, String name, Warn warn) {
         load();
         Record existing = WARNS.get(player);
@@ -74,7 +97,7 @@ public final class WarnStore {
         warns.add(warn);
         WARNS.put(player, new Record(name, warns));
         save();
-        return warns.size();
+        return count(player, warn.auto());
     }
 
     /**
@@ -87,6 +110,11 @@ public final class WarnStore {
         if (removed == null) return 0;
         save();
         return removed.warns().size();
+    }
+
+    /** Wipes one kind of a player's warnings, automatic or a moderator's; returns how many were cleared. */
+    public static int clear(UUID player, boolean auto) {
+        return removeWhere(player, warn -> warn.auto() == auto);
     }
 
     /**
@@ -150,11 +178,17 @@ public final class WarnStore {
                     for (JsonElement element : array) {
                         if (!element.isJsonObject()) continue;
                         JsonObject entry = element.getAsJsonObject();
+                        String by = entry.has("by") ? entry.get("by").getAsString() : "";
+                        String note = entry.has("note") ? entry.get("note").getAsString() : "";
+                        // Files from before the split have no "auto": the automatic ones were the server's.
+                        boolean auto = entry.has("auto") ? entry.get("auto").getAsBoolean()
+                                : "server".equals(by) && note.startsWith("auto:");
                         warns.add(new Warn(
                                 entry.has("at") ? entry.get("at").getAsLong() : 0L,
-                                entry.has("by") ? entry.get("by").getAsString() : "",
+                                by,
                                 entry.has("rule") ? entry.get("rule").getAsString() : "",
-                                entry.has("note") ? entry.get("note").getAsString() : ""));
+                                note,
+                                auto));
                     }
                 }
                 // A player with an empty list is the same as a player with no entry; dropping it
@@ -178,6 +212,7 @@ public final class WarnStore {
                 entry.addProperty("by", warn.by());
                 entry.addProperty("rule", warn.rule());
                 entry.addProperty("note", warn.note());
+                if (warn.auto()) entry.addProperty("auto", true);
                 warns.add(entry);
             }
             JsonObject row = new JsonObject();

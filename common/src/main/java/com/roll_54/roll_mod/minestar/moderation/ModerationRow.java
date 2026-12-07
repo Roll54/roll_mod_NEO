@@ -12,7 +12,7 @@ import java.util.UUID;
  * {@code ClientModerationCache} turns them into local deadlines on arrival, which is what lets a
  * countdown run on screen without a packet per second.
  */
-public record ModerationRow(UUID id, String name, boolean online, int warns,
+public record ModerationRow(UUID id, String name, boolean online, int warns, int autoWarns,
                             long muteRemaining, long banRemaining, String banRule, String banReason) {
 
     public static final long NONE = -1L;
@@ -23,6 +23,7 @@ public record ModerationRow(UUID id, String name, boolean online, int warns,
         buf.writeUtf(name, 64);
         buf.writeBoolean(online);
         buf.writeVarInt(warns);
+        buf.writeVarInt(autoWarns);
         buf.writeVarLong(muteRemaining + 1L);   // +1 keeps the -1 sentinel non-negative
         buf.writeVarLong(banRemaining + 1L);
         buf.writeUtf(banRule, 32);
@@ -30,7 +31,7 @@ public record ModerationRow(UUID id, String name, boolean online, int warns,
     }
 
     public static ModerationRow decode(RegistryFriendlyByteBuf buf) {
-        return new ModerationRow(buf.readUUID(), buf.readUtf(64), buf.readBoolean(), buf.readVarInt(),
+        return new ModerationRow(buf.readUUID(), buf.readUtf(64), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
                 buf.readVarLong() - 1L, buf.readVarLong() - 1L, buf.readUtf(32), buf.readUtf(256));
     }
 

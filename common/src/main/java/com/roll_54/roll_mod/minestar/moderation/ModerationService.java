@@ -42,6 +42,12 @@ public final class ModerationService {
     /** Every warning that earns neither a ban nor the hour's mute still mutes for this long. */
     public static final long WARN_MUTE_MILLIS = 60L * 1000L;
 
+    /** The automatic warning that earns {@link #AUTO_WARNS_MUTE_MILLIS} of mute (automatic ones never ban). */
+    public static final int AUTO_WARNS_BEFORE_MUTE = 3;
+
+    /** What that mute costs. */
+    public static final long AUTO_WARNS_MUTE_MILLIS = 24L * 60L * 60L * 1000L;
+
     private ModerationService() {}
 
     /* --------------------------------------------- mute --------------------------------------------- */
@@ -83,49 +89,64 @@ public final class ModerationService {
     /* --------------------------------------------- warn --------------------------------------------- */
 
     /**
-     * Records a warning and returns the player's new total.
+     * Records a moderator's warning and returns the player's new count of those.
      *
-     * <p>This is where the server's three-strike rule lives. The third warning earns a day's ban, and that ban clears
-     * the player's warnings, so they come back with a clean count. Warnings do not expire on their own otherwise.
+     * <p>This is where the server's three-strike rules live. Warnings come in two kinds that count apart:
+     * <ul>
+     *   <li>a moderator's: the third earns a day's ban, which clears them, so the player comes back with a clean count;</li>
+     *   <li>automatic ones (the chat filter): the third earns a day's mute, never a ban, and clears them likewise.</li>
+     * </ul>
+     * Warnings do not expire on their own otherwise.
      *
-     * <p>Every warning is also shown across the target's screen and mutes them for a minute; a second warning within
-     * five minutes mutes them for an hour instead.
+     * <p>Every warning is also shown across the target's screen and mutes them for a minute; a second warning of the
+     * same kind within five minutes mutes them for an hour instead.
      */
     public static int warn(ServerPlayer moderator, ServerPlayer target, String rule, String note) {
         return warn(moderator.getGameProfile().getName(), target, rule, note);
     }
 
-    /**
-     * {@link #warn(ServerPlayer, ServerPlayer, String, String)} issued by something other than a
-     * moderator — {@code actor} is the name the files, the log and the staff announcement credit, as
-     * {@code "server"} for an automatic one. Same three-strike rule.
-     */
+    /** A moderator's warning credited to {@code actor} by name. */
     public static int warn(String actor, ServerPlayer target, String rule, String note) {
+        return warn(actor, target, rule, note, false);
+    }
+
+    /**
+     * A warning of either kind; {@code actor} is the name the files, the log and the staff announcement credit, as
+     * {@code "server"} for an automatic one. Returns the player's new count of that kind.
+     */
+    public static int warn(String actor, ServerPlayer target, String rule, String note, boolean auto) {
         String targetName = target.getGameProfile().getName();
         int count = WarnStore.add(target.getUUID(), targetName,
-                new WarnStore.Warn(System.currentTimeMillis(), actor, rule, note));
+                new WarnStore.Warn(System.currentTimeMillis(), actor, rule, note, auto));
 
-        target.sendSystemMessage(Component.translatable("msg.roll_mod.moderation.warned", count)
+        target.sendSystemMessage((auto
+                ? Component.translatable("msg.roll_mod.moderation.warnedAuto", count, AUTO_WARNS_BEFORE_MUTE)
+                : Component.translatable("msg.roll_mod.moderation.warned", count))
                 .withStyle(ChatFormatting.RED));
         cite(target, rule);
-        showWarnTitle(target, count, rule);
+        showWarnTitle(target, count, rule, auto);
         ModerationStatus.sendTo(target);
 
-        ModerationLog.append(actor, "warned", targetName,
-                reasonOf(rule, note) + " (warning #" + count + ")");
-        announce(target.server, actor, "msg.roll_mod.moderation.announce.warned",
+        ModerationLog.append(actor, auto ? "auto-warned" : "warned", targetName,
+                reasonOf(rule, note) + " (" + (auto ? "automatic warning #" : "warning #") + count + ")");
+        announce(target.server, actor, auto ? "msg.roll_mod.moderation.announce.warnedAuto"
+                        : "msg.roll_mod.moderation.announce.warned",
                 targetName, String.valueOf(count));
         PunishmentLetters.send(target.server, target.getUUID(), PunishmentLetters.Kind.WARN,
                 actor, 0L, rule, note, count);
 
-        if (count >= WARNS_BEFORE_BAN) {
+        if (!auto && count >= WARNS_BEFORE_BAN) {
             // Automatic, so the audit line says "server" rather than crediting the moderator with a
             // ban they did not choose to issue.
             ban(target.server, "server", target.getUUID(), targetName, AUTO_BAN_MILLIS, rule,
                     "auto: warning #" + count);
             // The ban settles the warnings: the player comes back with a clean count.
-            clearWarns(target.server, "server", target.getUUID(), targetName);
-        } else if (recentWarns(target.getUUID()) >= QUICK_WARNS) {
+            clearWarns(target.server, "server", target.getUUID(), targetName, false);
+        } else if (auto && count >= AUTO_WARNS_BEFORE_MUTE) {
+            // Automatic warnings never ban: the third is a day's mute, and it settles them likewise.
+            warnMute(actor, target, rule, AUTO_WARNS_MUTE_MILLIS, "auto: automatic warning #" + count);
+            clearWarns(target.server, "server", target.getUUID(), targetName, true);
+        } else if (recentWarns(target.getUUID(), auto) >= QUICK_WARNS) {
             warnMute(actor, target, rule, QUICK_WARNS_MUTE_MILLIS,
                     "auto: " + QUICK_WARNS + " warnings within " + Durations.format(QUICK_WARNS_WINDOW_MILLIS));
         } else {
@@ -138,12 +159,13 @@ public final class ModerationService {
      * The warning across the whole screen: a red title with the warning's number, the cited rule (when there is one)
      * underneath, and a sound so it is not missed while looking away.
      */
-    private static void showWarnTitle(ServerPlayer target, int count, String rule) {
+    private static void showWarnTitle(ServerPlayer target, int count, String rule, boolean auto) {
         Component title = Component.translatable("msg.roll_mod.moderation.warnTitle")
                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        String kind = auto ? "msg.roll_mod.moderation.warnSubtitleAuto" : "msg.roll_mod.moderation.warnSubtitle";
         Component subtitle = rule == null || rule.isBlank()
-                ? Component.translatable("msg.roll_mod.moderation.warnSubtitle", count).withStyle(ChatFormatting.GOLD)
-                : Component.translatable("msg.roll_mod.moderation.warnSubtitleRule", count, RulesStore.label(rule))
+                ? Component.translatable(kind, count).withStyle(ChatFormatting.GOLD)
+                : Component.translatable(kind + "Rule", count, RulesStore.label(rule))
                         .withStyle(ChatFormatting.GOLD);
         target.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10, 100, 20));
         target.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(subtitle));
@@ -152,12 +174,12 @@ public final class ModerationService {
                 net.minecraft.sounds.SoundSource.MASTER, 1.0f, 1.0f);
     }
 
-    /** How many of the player's warnings fall within the last {@link #QUICK_WARNS_WINDOW_MILLIS}. */
-    private static int recentWarns(UUID player) {
+    /** How many of the player's warnings of one kind fall within the last {@link #QUICK_WARNS_WINDOW_MILLIS}. */
+    private static int recentWarns(UUID player, boolean auto) {
         long since = System.currentTimeMillis() - QUICK_WARNS_WINDOW_MILLIS;
         int recent = 0;
         for (WarnStore.Warn warn : WarnStore.warns(player)) {
-            if (warn.at() >= since) recent++;
+            if (warn.auto() == auto && warn.at() >= since) recent++;
         }
         return recent;
     }
@@ -175,14 +197,17 @@ public final class ModerationService {
     }
 
     /**
-     * Wipes every warning of a player, online or not; their new count shows at once if they are here. Returns how many
-     * were cleared. Only a moderator does this, by hand: warnings never go on their own (see {@link WarnStore}).
+     * Wipes one kind of a player's warnings ({@code auto} true: the automatic ones, false: moderators'; null: both),
+     * online or not; their new counts show at once if they are here. Returns how many were cleared.
      */
-    public static int clearWarns(MinecraftServer server, String actor, UUID target, String targetName) {
-        int cleared = WarnStore.clear(target);
+    public static int clearWarns(MinecraftServer server, String actor, UUID target, String targetName,
+                                 @Nullable Boolean auto) {
+        int cleared = auto == null ? WarnStore.clear(target) : WarnStore.clear(target, auto);
         if (cleared == 0) return 0;
         ModerationStatus.sendTo(server, target);
-        ModerationLog.append(actor, "cleared warnings for", targetName, cleared + " removed");
+        ModerationLog.append(actor, auto == null ? "cleared warnings for"
+                        : auto ? "cleared automatic warnings for" : "cleared moderators' warnings for",
+                targetName, cleared + " removed");
         return cleared;
     }
 
