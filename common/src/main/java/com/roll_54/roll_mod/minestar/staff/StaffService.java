@@ -24,10 +24,16 @@ import java.util.UUID;
 @net.neoforged.fml.common.EventBusSubscriber(modid = com.roll_54.roll_mod.RollMod.MODID)
 public final class StaffService {
 
-    /** The polls go out at login, so an open one the player has not answered shows in their inventory at once. */
+    /**
+     * The polls go out at login, so an open one the player has not answered shows in their inventory at once; staff
+     * get the tickets too, so the moderation tab marks waiting ones before it is ever opened.
+     */
     @net.neoforged.bus.api.SubscribeEvent
     public static void onLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) sendPolls(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sendPolls(player);
+            if (ModerationPermissions.canModerate(player)) sendAll(player);
+        }
     }
 
     public static final int MAX_OPTIONS = 8;
@@ -36,6 +42,8 @@ public final class StaffService {
     public static final int MAX_TITLE = 64;
     public static final int MAX_BODY = 1000;
     public static final int MAX_ANSWER = 1000;
+    /** The moderation tab's shield, worn by the letter that carries a ticket's answer (see LetterIcon). */
+    private static final String TICKET_ANSWER_ICON = "roll_mod:textures/gui/hub/teleportation/warp/admin.png";
     /** How many unanswered tickets one player may have waiting at once. */
     public static final int MAX_OPEN_TICKETS = 3;
 
@@ -156,7 +164,7 @@ public final class StaffService {
                 // The answer reaches the player as a letter, so they find it even if they were offline.
                 LetterService.sendSystem(server, ticket.author, player.getGameProfile().getName(),
                         Component.translatable("letter.roll_mod.ticket.answer.title", ticket.title).getString(),
-                        text, "", 0L);
+                        text, TICKET_ANSWER_ICON, 0L);
                 refreshTickets(server, ticket.author);
             }
             case "tickets/close", "tickets/reopen", "tickets/delete" -> {

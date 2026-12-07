@@ -21,8 +21,8 @@ import java.util.Set;
 /**
  * Letters no chat message may contain. They only exist in Russian, so a message with one breaks rule
  * {@value #RULE} (no Russian in public chats): it is never sent, and its author gets an automatic warning
- * from {@code "server"} — counted apart from moderators' ones, toward {@link ModerationService#AUTO_WARNS_BEFORE_MUTE}
- * (a day's mute, never a ban).
+ * from {@code "server"} — counted apart from moderators' ones, each a mute that grows
+ * ({@link ModerationService#autoWarnMuteMillis}), never a ban.
  *
  * <p>Covers every way a player talks: the channel commands the chat buttons send ({@code /gc},
  * {@code /lc}, {@code /fc}, {@code /tc}), private and emote commands ({@link #CHAT_COMMANDS}), and

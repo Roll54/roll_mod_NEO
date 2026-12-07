@@ -71,10 +71,11 @@ Two kinds of warnings, counted apart (`"auto": true` in the file marks the autom
 `server` with an `auto:` note count as automatic):
 
 - a moderator's: the third earns a day's ban, and that ban clears them;
-- automatic ones (the chat filter): the third earns a day's mute, never a ban, and clears them likewise.
+- automatic ones (the chat filter): never a ban; each mutes, longer every time — a minute, then 6 min, 12, 24, 48,
+  96, 192 and 6 h — and the one that reaches 6 h clears them, so the next starts from the minute again.
 
-Warnings do not expire with time. Every warning mutes the player for a minute; a second warning of the same kind
-within five minutes mutes them for an hour instead. Otherwise only an operator clears them —
+Warnings do not expire with time. A moderator's warning mutes the player for a minute, or an hour for a second one
+within five minutes. Otherwise only an operator clears them —
 `/rollmod admin warn clear <player>` (both kinds), the "Clear warns" / "Clear auto" buttons on the hub's moderation
 tab, or editing the file.
 

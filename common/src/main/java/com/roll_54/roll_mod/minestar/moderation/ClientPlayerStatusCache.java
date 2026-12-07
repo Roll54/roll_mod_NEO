@@ -122,7 +122,8 @@ public final class ClientPlayerStatusCache {
         }
         if (AUTO_WARNS > 0) {
             lines.add(Component.translatable("gui.roll_mod.hub.status.autoWarns", AUTO_WARNS,
-                    ModerationService.AUTO_WARNS_BEFORE_MUTE).withStyle(ChatFormatting.GRAY));
+                    com.roll_54.roll_mod.util.Durations.format(ModerationService.autoWarnMuteMillis(AUTO_WARNS + 1)))
+                    .withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }

@@ -42,11 +42,21 @@ public final class ModerationService {
     /** Every warning that earns neither a ban nor the hour's mute still mutes for this long. */
     public static final long WARN_MUTE_MILLIS = 60L * 1000L;
 
-    /** The automatic warning that earns {@link #AUTO_WARNS_MUTE_MILLIS} of mute (automatic ones never ban). */
-    public static final int AUTO_WARNS_BEFORE_MUTE = 3;
+    /** The mute of the second automatic warning; each one after it doubles it, up to {@link #AUTO_WARN_MAX_MUTE_MILLIS}. */
+    public static final long AUTO_WARN_FIRST_MUTE_MILLIS = 6L * 60L * 1000L;
 
-    /** What that mute costs. */
-    public static final long AUTO_WARNS_MUTE_MILLIS = 24L * 60L * 60L * 1000L;
+    /** The longest mute automatic warnings give; the warning that reaches it also clears them (automatic ones never ban). */
+    public static final long AUTO_WARN_MAX_MUTE_MILLIS = 6L * 60L * 60L * 1000L;
+
+    /**
+     * The mute the {@code count}-th automatic warning gives: a minute for the first, then 6 min, 12, 24, 48, 96, 192 and
+     * at most 6 h — the progressive mute. Also what the moderation tab shows as the next one.
+     */
+    public static long autoWarnMuteMillis(int count) {
+        if (count <= 1) return WARN_MUTE_MILLIS;
+        int doublings = Math.min(count - 2, 20);
+        return Math.min(AUTO_WARN_MAX_MUTE_MILLIS, AUTO_WARN_FIRST_MUTE_MILLIS << doublings);
+    }
 
     private ModerationService() {}
 
@@ -94,12 +104,13 @@ public final class ModerationService {
      * <p>This is where the server's three-strike rules live. Warnings come in two kinds that count apart:
      * <ul>
      *   <li>a moderator's: the third earns a day's ban, which clears them, so the player comes back with a clean count;</li>
-     *   <li>automatic ones (the chat filter): the third earns a day's mute, never a ban, and clears them likewise.</li>
+     *   <li>automatic ones (the chat filter): never a ban, but a mute that grows with each — a minute, then 6 min
+     *   doubling up to 6 h; the one that reaches 6 h clears them.</li>
      * </ul>
      * Warnings do not expire on their own otherwise.
      *
-     * <p>Every warning is also shown across the target's screen and mutes them for a minute; a second warning of the
-     * same kind within five minutes mutes them for an hour instead.
+     * <p>Every warning is also shown across the target's screen. A moderator's warning mutes for a minute, or an hour
+     * for a second within five minutes.
      */
     public static int warn(ServerPlayer moderator, ServerPlayer target, String rule, String note) {
         return warn(moderator.getGameProfile().getName(), target, rule, note);
@@ -120,7 +131,8 @@ public final class ModerationService {
                 new WarnStore.Warn(System.currentTimeMillis(), actor, rule, note, auto));
 
         target.sendSystemMessage((auto
-                ? Component.translatable("msg.roll_mod.moderation.warnedAuto", count, AUTO_WARNS_BEFORE_MUTE)
+                ? Component.translatable("msg.roll_mod.moderation.warnedAuto", count,
+                        Durations.format(autoWarnMuteMillis(count)))
                 : Component.translatable("msg.roll_mod.moderation.warned", count))
                 .withStyle(ChatFormatting.RED));
         cite(target, rule);
@@ -142,10 +154,14 @@ public final class ModerationService {
                     "auto: warning #" + count);
             // The ban settles the warnings: the player comes back with a clean count.
             clearWarns(target.server, "server", target.getUUID(), targetName, false);
-        } else if (auto && count >= AUTO_WARNS_BEFORE_MUTE) {
-            // Automatic warnings never ban: the third is a day's mute, and it settles them likewise.
-            warnMute(actor, target, rule, AUTO_WARNS_MUTE_MILLIS, "auto: automatic warning #" + count);
-            clearWarns(target.server, "server", target.getUUID(), targetName, true);
+        } else if (auto) {
+            // Automatic warnings never ban: each one mutes, longer every time (autoWarnMuteMillis), and the one that
+            // reaches the longest mute settles them, so the next starts from the first again.
+            long millis = autoWarnMuteMillis(count);
+            warnMute(actor, target, rule, millis, "auto: automatic warning #" + count);
+            if (millis >= AUTO_WARN_MAX_MUTE_MILLIS) {
+                clearWarns(target.server, "server", target.getUUID(), targetName, true);
+            }
         } else if (recentWarns(target.getUUID(), auto) >= QUICK_WARNS) {
             warnMute(actor, target, rule, QUICK_WARNS_MUTE_MILLIS,
                     "auto: " + QUICK_WARNS + " warnings within " + Durations.format(QUICK_WARNS_WINDOW_MILLIS));

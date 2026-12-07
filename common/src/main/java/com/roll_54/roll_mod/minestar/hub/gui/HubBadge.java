@@ -76,12 +76,26 @@ public final class HubBadge {
         graphics.blit(BADGE_MARK, x, y, 0, 0, size, size, size, size);
     }
 
-    /** The moderation tab wants attention while a warp waits for a verdict or has been reported. */
+    /** The moderation tab wants attention while a warp waits for a verdict or has been reported, or a ticket waits. */
     public static boolean moderationPending() {
         if (!HubNotifications.enabled(HubNotifications.Kind.MODERATION)) return false;
         if (!ClientModerationCache.ALLOWED) return false;
+        return warpsPending() || ticketsPending();
+    }
+
+    /** A warp waits for a verdict or has been reported: the moderation tab's Warps mode. */
+    public static boolean warpsPending() {
         for (Warp warp : ClientWarpCache.WARPS) {
             if (warp.approval() == WarpApproval.NOT_YET || !warp.reports().isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** A player's ticket is still open (not answered or closed yet): the moderation tab's Tickets mode. */
+    public static boolean ticketsPending() {
+        net.minecraft.nbt.CompoundTag data = com.roll_54.roll_mod.minestar.staff.ClientStaffCache.get("tickets");
+        for (net.minecraft.nbt.CompoundTag ticket : StaffUi.compounds(data, "tickets")) {
+            if ("OPEN".equals(ticket.getString("status"))) return true;
         }
         return false;
     }

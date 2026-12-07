@@ -118,7 +118,9 @@ final class StaffModerationPanels {
         // Tickets: the list on the left, the picked one and its answer on the right.
         UIElement row = new UIElement();
         row.layout(l -> l.flexDirection(FlexDirection.ROW).widthPercent(100).flexBasis(0).flexGrow(1).gapColumn(4));
-        ticketList.layout(l -> l.width(LIST_W).flexGrow(0).flexShrink(0).heightPercent(100));
+        // flexBasis too: StaffUi.scroller() sets a basis of 0 (for columns), which in this row would beat the width and
+        // fold the list down to its two frame edges.
+        ticketList.layout(l -> l.width(LIST_W).flexBasis(LIST_W).flexGrow(0).flexShrink(0).heightPercent(100));
         UIElement right = new UIElement();
         right.layout(l -> l.flexDirection(FlexDirection.COLUMN).flexBasis(0).flexGrow(1).heightPercent(100));
         right.style(s -> s.background(new ColorRectTexture(0x40000000)));

@@ -408,10 +408,8 @@ public final class HomeTab {
         int autoWarns = ClientPlayerStatusCache.AUTO_WARNS;
         if (autoWarns > 0) {
             parts.add(Component.translatable("gui.roll_mod.hub.home.autoWarns",
-                    Component.literal(String.valueOf(autoWarns)).withStyle(
-                            autoWarns >= ModerationService.AUTO_WARNS_BEFORE_MUTE - 1 ? ChatFormatting.RED
-                                    : ChatFormatting.GOLD),
-                    Component.literal(String.valueOf(ModerationService.AUTO_WARNS_BEFORE_MUTE))));
+                    Component.literal(String.valueOf(autoWarns)).withStyle(ChatFormatting.GOLD),
+                    Component.literal(Durations.format(ModerationService.autoWarnMuteMillis(autoWarns + 1)))));
         }
         if (ClientPlayerStatusCache.muted()) {
             long left = ClientPlayerStatusCache.muteRemaining();

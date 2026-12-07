@@ -252,8 +252,7 @@ public final class ModerationTab {
         // can actually do. No sync value, so the candidates may differ between sides.
         Selector<Integer> modeSelector = new Selector<>();
         // Null-safe: setCandidateUIProvider re-renders the current value, and there is none yet.
-        modeSelector.setCandidateUIProvider(UIElementProvider.text(m -> m == null ? Component.empty()
-                : Component.translatable(MODE_KEYS[m])));
+        modeSelector.setCandidateUIProvider(ModerationTab::modeCandidate);
         modeSelector.setCandidates(modes(ClientModerationCache.MAY_WRITE_LETTERS, ClientKitNamesCache.ALLOWED,
                 ClientModerationCache.MAY_DEATHLOG));
         modeSelector.setSelected(MODE_PLAYERS, false);
@@ -455,6 +454,7 @@ public final class ModerationTab {
         int[] leftMode = {-1};
         int[] shownMode = {-1};
         int[] shownPage = {-1};
+        int[] pendingShown = {-1};
         boolean[] lettersOffered = {ClientModerationCache.MAY_WRITE_LETTERS};
         boolean[] kitsOffered = {ClientKitNamesCache.ALLOWED};
         boolean[] deathsOffered = {ClientModerationCache.MAY_DEATHLOG};
@@ -479,6 +479,13 @@ public final class ModerationTab {
             if (!ClientModerationCache.MAY_BAN && mode[0] == MODE_COMMANDS) mode[0] = MODE_PLAYERS;
             if (!ClientModerationCache.MAY_BAN && mode[0] == MODE_BATTLEPASS) mode[0] = MODE_PLAYERS;
             if (!ClientModerationCache.MAY_BAN && mode[0] == MODE_DAILIES) mode[0] = MODE_PLAYERS;
+            // A mode that gained or lost its "!" is drawn again (the candidates are built once, when set).
+            int pendingNow = pendingModes();
+            if (pendingNow != pendingShown[0]) {
+                pendingShown[0] = pendingNow;
+                modeSelector.setCandidates(modes(lettersOffered[0], kitsOffered[0], deathsOffered[0]));
+                modeSelector.setSelected(mode[0], false);
+            }
             if (lettersOffered[0] != ClientModerationCache.MAY_WRITE_LETTERS
                     || kitsOffered[0] != ClientKitNamesCache.ALLOWED
                     || deathsOffered[0] != ClientModerationCache.MAY_DEATHLOG
@@ -816,6 +823,44 @@ public final class ModerationTab {
 
     /* ----------------------------------------- player detail ------------------------------------------ */
 
+    /** Bit per mode with something waiting (see {@link #modePending}), to tell when the drop-down needs redrawing. */
+    private static int pendingModes() {
+        int bits = 0;
+        for (int m = 0; m < MODE_KEYS.length; m++) {
+            if (modePending(m)) bits |= 1 << m;
+        }
+        return bits;
+    }
+
+    /** Whether a mode has something waiting for staff: a warp to judge, an open ticket. */
+    private static boolean modePending(int mode) {
+        return switch (mode) {
+            case MODE_WARPS -> HubBadge.warpsPending();
+            case MODE_TICKETS -> HubBadge.ticketsPending();
+            default -> false;
+        };
+    }
+
+    /** A mode in the drop-down: its name, and the hub's "!" mark at the right when something waits there. */
+    private static UIElement modeCandidate(@Nullable Integer m) {
+        UIElement row = new UIElement();
+        row.layout(l -> l.flexDirection(FlexDirection.ROW).widthPercent(100).height(10).gapColumn(2));
+        Label label = new Label();
+        label.setText(m == null ? Component.empty() : Component.translatable(MODE_KEYS[m]));
+        label.textStyle(t -> t.textWrap(TextWrap.HOVER_ROLL).textAlignHorizontal(Horizontal.LEFT)
+                .textAlignVertical(Vertical.CENTER));
+        label.layout(l -> l.flexGrow(1).flexBasis(0).heightPercent(100));
+        label.setOverflowVisible(false);
+        row.addChild(label);
+        if (m != null && modePending(m)) {
+            UIElement mark = new UIElement();
+            mark.layout(l -> l.width(HubBadge.SIZE).height(HubBadge.SIZE).flexShrink(0).marginTop(1));
+            mark.style(st -> st.background(HubBadge.texture()));
+            row.addChild(mark);
+        }
+        return row;
+    }
+
     private static void buildDetail(UIElement detail, @Nullable ClientModerationCache.Row entry, long now,
                                     Punish mute, Punish warn, Punish ban) {
         if (entry == null) {
@@ -848,7 +893,7 @@ public final class ModerationTab {
         detail.addChild(line(Component.translatable("gui.roll_mod.hub.moderation.autoWarns",
                 Component.literal(String.valueOf(row.autoWarns())).withStyle(row.autoWarns() > 0
                         ? ChatFormatting.AQUA : ChatFormatting.WHITE),
-                ModerationService.AUTO_WARNS_BEFORE_MUTE), 0));
+                com.roll_54.roll_mod.util.Durations.format(ModerationService.autoWarnMuteMillis(row.autoWarns() + 1))), 0));
 
         long muteLeft = ClientModerationCache.Row.left(entry.muteUntil(), now);
         detail.addChild(line(Component.translatable("gui.roll_mod.hub.moderation.mute",
