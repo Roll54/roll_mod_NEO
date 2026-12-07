@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.roll_54.roll_mod.compat.buildinggadgets.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BG2DataPreviewMixin",
+    "BG2CutMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

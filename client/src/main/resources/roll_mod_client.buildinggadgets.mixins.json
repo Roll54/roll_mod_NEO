@@ -4,7 +4,9 @@
   "package": "com.roll_54.roll_mod_client.compat.buildinggadgets.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "VboRendererCutoutMixin"
+    "VboRendererCutoutMixin",
+    "FakeRenderingWorldMixin",
+    "PacketSendCopyDataMixin"
   ],
   "injectors": {
     "defaultRequire": 0

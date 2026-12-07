@@ -89,6 +89,11 @@ config = "${mod_id}.tide.mixins.json"
 [[mixins]]
 config = "${mod_id}.sophisticatedstorage.mixins.json"
 
+# Building Gadgets 2: the cut's Sophisticated Storage block entities reach the client for the paste preview, and tanks
+# do not drop themselves while being cut (a dupe). Soft: skipped without Building Gadgets 2.
+[[mixins]]
+config = "${mod_id}.buildinggadgets.mixins.json"
+
 # Easy Villagers: villagers in other people's Open Parties and Claims claims cannot be picked up. Soft: skipped without it.
 [[mixins]]
 config = "${mod_id}.easyvillagers.mixins.json"
