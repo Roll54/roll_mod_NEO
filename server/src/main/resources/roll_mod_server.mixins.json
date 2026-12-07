@@ -15,9 +15,7 @@
     "prime.LivingEntityMixin",
     "prime.MixinLivingEntityPrimeFeature",
     "prime.MixinServerPlayerEntityPrimeFeature",
-    "spawn.SpawnPointMixin",
-    "patch.SpawnerBlockEntityMixin",
-    "patch.BaseSpawnerAccessor"
+    "spawn.SpawnPointMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,4 +1,4 @@
-package com.roll_54.roll_mod_server.mixin.patch;
+package com.roll_54.roll_mod.mixin.spawner;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;

@@ -4,6 +4,8 @@
   "package": "com.roll_54.roll_mod.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "spawner.SpawnerBlockEntityMixin",
+    "spawner.BaseSpawnerAccessor",
     "hunger.FoodDataScalingMixin",
     "hunger.PlayerFoodOwnerMixin",
     "mi.MultipliedMachineTooltipGuardMixin",

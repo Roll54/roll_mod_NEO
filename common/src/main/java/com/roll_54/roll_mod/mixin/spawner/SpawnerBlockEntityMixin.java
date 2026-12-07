@@ -1,7 +1,7 @@
-package com.roll_54.roll_mod_server.mixin.patch;
+package com.roll_54.roll_mod.mixin.spawner;
 
 
-import com.roll_54.roll_mod_server.util.SpawnerChestHelper;
+import com.roll_54.roll_mod.util.SpawnerChestHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;

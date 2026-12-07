@@ -1,6 +1,6 @@
-package com.roll_54.roll_mod_server.util;
+package com.roll_54.roll_mod.util;
 
-import com.roll_54.roll_mod_server.mixin.patch.BaseSpawnerAccessor;
+import com.roll_54.roll_mod.mixin.spawner.BaseSpawnerAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * Turns a vanilla mob spawner into a passive drop generator: instead of spawning mobs, the
  * spawner simulates the mob's loot-table drops and deposits them into a chest placed directly
- * above it. {@code SpawnerBlockEntityMixin} in the server module runs {@link #tick} in place of
+ * above it. {@code SpawnerBlockEntityMixin} (roll_mod itself, so singleplayer worlds have it too) runs {@link #tick} in place of
  * vanilla's spawner tick whenever a container is above.
  */
 public final class SpawnerChestHelper {
@@ -103,6 +103,12 @@ public final class SpawnerChestHelper {
             return false;
         }
 
+        // A magma cube read from spawn data is never finalised, so it stays the smallest size, and vanilla's loot table
+        // gives magma cream only from size 2 up: the spawner produced nothing. Size it as a natural spawn would (2 or 4).
+        if (living instanceof net.minecraft.world.entity.monster.MagmaCube cube && cube.getSize() < 2) {
+            cube.setSize(level.random.nextBoolean() ? 2 : 4, false);
+        }
+
         LootTable lootTable = level.getServer().reloadableRegistries().getLootTable(living.getLootTable());
         LootParams params = new LootParams.Builder(level)
                 .withParameter(LootContextParams.THIS_ENTITY, living)
@@ -138,24 +144,36 @@ public final class SpawnerChestHelper {
             }
         }
         // Different kinds can still compete for the same room: a copy that keeps the destination's own slot limits
-        // checks the whole batch together.
-        ItemStackHandler scratch = new ItemStackHandler(dest.getSlots()) {
-            @Override
-            public int getSlotLimit(int slot) {
-                return dest.getSlotLimit(slot);
-            }
+        // checks the whole batch together. One kind has nothing to compete with, and the check above on the storage
+        // itself already said it fits.
+        if (merged.size() > 1) {
+            ItemStackHandler scratch = new ItemStackHandler(dest.getSlots()) {
+                @Override
+                public int getSlotLimit(int slot) {
+                    return dest.getSlotLimit(slot);
+                }
 
-            @Override
-            public boolean isItemValid(int slot, ItemStack stack) {
-                return dest.isItemValid(slot, stack);
+                // ItemStackHandler caps every slot at the item's stack size (64). A storage whose slots hold more than
+                // a stack (one big slot, drawers) then read as full once a slot had 64 in it, and the spawner stopped
+                // although the storage had room: such slots keep the storage's own capacity.
+                @Override
+                protected int getStackLimit(int slot, ItemStack stack) {
+                    int limit = dest.getSlotLimit(slot);
+                    return limit > stack.getMaxStackSize() ? limit : Math.min(limit, stack.getMaxStackSize());
+                }
+
+                @Override
+                public boolean isItemValid(int slot, ItemStack stack) {
+                    return dest.isItemValid(slot, stack);
+                }
+            };
+            for (int i = 0; i < dest.getSlots(); i++) {
+                scratch.setStackInSlot(i, dest.getStackInSlot(i).copy());
             }
-        };
-        for (int i = 0; i < dest.getSlots(); i++) {
-            scratch.setStackInSlot(i, dest.getStackInSlot(i).copy());
-        }
-        for (ItemStack kind : merged) {
-            if (!ItemHandlerHelper.insertItemStacked(scratch, kind.copy(), false).isEmpty()) {
-                return false;
+            for (ItemStack kind : merged) {
+                if (!ItemHandlerHelper.insertItemStacked(scratch, kind.copy(), false).isEmpty()) {
+                    return false;
+                }
             }
         }
 
