@@ -22,9 +22,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Expiry needs no sweeper: {@link #ban(UUID)} drops a ban that has run out at the moment it is
  * asked about, so a ban ends whether or not anyone was online to notice.
  *
- * <p><b>Read off the server thread.</b> The login gate asks this during connection negotiation,
- * before there is a {@code ServerPlayer} or a level. That is safe here — the map is concurrent and
- * {@link #load()} is a synchronized double-check — and it is why this class touches nothing else.
+ * <p><b>Asked before there is a player.</b> The login gate ({@code PlayerListLoginGateMixin}) asks
+ * this in the login phase, before there is a {@code ServerPlayer} or a level. The map is concurrent
+ * and {@link #load()} is a synchronized double-check, so it is safe from any thread, and this class
+ * touches nothing else.
  */
 public final class BanStore {
 
@@ -62,8 +63,8 @@ public final class BanStore {
     /**
      * The player's ban, or {@code null} when they are not banned or the ban has run out.
      *
-     * <p>Tolerates a null id. The login gate asks during connection negotiation, where the profile
-     * is whatever the connecting client sent and its id is not guaranteed to be filled in yet — and
+     * <p>Tolerates a null id. The login gate asks with whatever profile the login produced, and a
+     * profile's id is not guaranteed to be filled in — and
      * {@link java.util.concurrent.ConcurrentHashMap#get} throws on null rather than missing.
      */
     public static @Nullable Ban ban(@Nullable UUID player) {

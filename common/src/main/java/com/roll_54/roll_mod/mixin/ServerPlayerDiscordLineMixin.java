@@ -2,6 +2,7 @@ package com.roll_54.roll_mod.mixin;
 
 import com.roll_54.roll_mod.minestar.chat.ChatChannel;
 import com.roll_54.roll_mod.minestar.chat.ChatChannels;
+import com.roll_54.roll_mod.minestar.chat.ChatLog;
 import com.roll_54.roll_mod.minestar.chat.ChatHistory;
 import com.roll_54.roll_mod.minestar.chat.emoji.EmojiRegistry;
 import com.roll_54.roll_mod.registry.ModConfigs;
@@ -35,5 +36,6 @@ public abstract class ServerPlayerDiscordLineMixin {
         ChatChannels.deliver((ServerPlayer) (Object) this, ChatChannel.GLOBAL, line);
         // For players joining later; kept once however many players the bridge sends it to.
         ChatHistory.add(ChatChannel.GLOBAL, line, null);
+        ChatLog.discord(line.getString());
     }
 }

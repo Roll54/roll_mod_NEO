@@ -3,6 +3,7 @@ package com.roll_54.roll_mod.compat.discordchat;
 import com.roll_54.roll_mod.RollMod;
 import com.roll_54.roll_mod.minestar.chat.ChatChannel;
 import com.roll_54.roll_mod.minestar.chat.ChatChannels;
+import com.roll_54.roll_mod.minestar.chat.ChatLog;
 import com.roll_54.roll_mod.minestar.chat.ChatHistory;
 import com.roll_54.roll_mod.minestar.chat.emoji.EmojiRegistry;
 import net.minecraft.network.chat.Component;
@@ -75,5 +76,6 @@ public final class DiscordBridge {
             ChatChannels.deliver(player, ChatChannel.GLOBAL, line);
         }
         ChatHistory.add(ChatChannel.GLOBAL, line, null);
+        ChatLog.discord(line.getString());
     }
 }

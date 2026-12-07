@@ -4,7 +4,6 @@ import com.roll_54.roll_mod.economy.vendingblock.auction.LuckPermsCompat;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.ServerOpListEntry;
 
 /**
  * Who may moderate, in one place.
@@ -73,12 +72,12 @@ public final class ModerationPermissions {
     }
 
     /**
-     * {@link #bypassesWhitelist(ServerPlayer)} for the login handshake, where there is no player yet
-     * — only a profile. Operators by the ops list, staff by LuckPerms' stored data.
+     * {@link #bypassesWhitelist(ServerPlayer)} for the login phase, where there is no player yet —
+     * only a profile. Operators by permission level (which also covers the single-player / LAN
+     * host, who is not in the ops list), staff by LuckPerms' stored data.
      */
     public static boolean bypassesWhitelist(MinecraftServer server, GameProfile profile) {
-        ServerOpListEntry op = server.getPlayerList().getOps().get(profile);
-        if (op != null && op.getLevel() >= 2) return true;
+        if (server.getProfilePermissions(profile) >= 2) return true;
         return LuckPermsCompat.canModerateOffline(profile.getId());
     }
 }

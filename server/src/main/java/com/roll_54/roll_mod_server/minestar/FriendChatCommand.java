@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.roll_54.roll_mod.RollMod;
 import com.roll_54.roll_mod.minestar.chat.ChatChannel;
 import com.roll_54.roll_mod.minestar.chat.ChatChannels;
+import com.roll_54.roll_mod.minestar.chat.ChatLog;
 import com.roll_54.roll_mod.minestar.chat.ChatMentions;
 import com.roll_54.roll_mod.minestar.chat.emoji.EmojiRegistry;
 import com.roll_54.roll_mod.minestar.data.MuteStore;
@@ -84,9 +85,11 @@ public final class FriendChatCommand {
                         Component.translatable("msg.roll_mod.chat.friends.nobody").withStyle(ChatFormatting.GRAY));
             }
 
-            RollMod.LOGGER.info(String.format(Locale.US, "[FRIENDS] %s (%s) -> \"%s\" recipients=[%s]",
+            String logLine = String.format(Locale.US, "%s (%s) -> \"%s\" recipients=[%s]",
                     sender.getGameProfile().getName(), sender.getUUID(), text,
-                    online.stream().map(p -> p.getGameProfile().getName()).collect(Collectors.joining(", "))));
+                    online.stream().map(p -> p.getGameProfile().getName()).collect(Collectors.joining(", ")));
+            RollMod.LOGGER.info("[FRIENDS] " + logLine);
+            ChatLog.write(ChatChannel.FRIENDS, logLine);
         });
     }
 }

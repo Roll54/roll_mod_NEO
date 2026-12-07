@@ -35,7 +35,7 @@ Plain boolean nodes the mod reads today (all through
 | `rollmod.warps.bypasswarmup` | Warps travel at once, with no countdown |
 | `rollmod.kit.<name>` | May claim that kit (kits without it are hidden in the F4 screen) |
 | `rollmod.rtp.bypasscooldown` | The `/rtp` wait does not apply (kits have no such node) |
-| `rollmod.fly.use` | May use `/fly` (the toggle survives logout, death and portals) |
+| `rollmod.fly.use` | May use `/fly` on top of the fly group (`back.flyGroup`, default `media`); works with `settemp` (the toggle survives logout, death and portals) |
 | `rollmod.heal.use` | May use `/heal` |
 | `rollmod.heal.bypasscooldown` | The `/heal` wait does not apply |
 

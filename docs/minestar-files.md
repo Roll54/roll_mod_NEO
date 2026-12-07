@@ -18,6 +18,7 @@ homes tab offers to bring across. Those files are never written to.
 | `operators.json` | Who is an operator, and who may say so | A switch is flipped, `/rollmod op set` |
 | `migrated_homes.json` | Which FTB Essentials homes have already been brought across | A home is migrated |
 | `warns.json` | Per player: their name, and every warning ever given | A warning is issued |
+| `prohibited_offences.json` | Per player: their name and how many times a prohibited letter (rule 2.1) stopped their message — their step on the mute ladder 15m → 1h → 6h → 1d → 3d → 7d, then a 1-day ban for every offence after. Never resets on its own: delete an entry and `/rollmod reload` for a clean slate. Offences while already muted are blocked but not counted | An offence is caught |
 | `bans.json` | Per player: `until` (0 = permanent), `by`, `rule`, `reason`, `name` | A ban is issued or lifted |
 | `whitelist.json` | Whether the server is closed, and the message it closes with | The toggle is flipped |
 | `deathlog/<uuid>.json` | One player's last deaths (newest first, `deathlog.maxPerPlayer` in the config): when, where, the cause, every inventory slot, worn curios, the full Create Cybernetics state, and each restore | The player dies, a moderator restores a death |
@@ -27,6 +28,7 @@ homes tab offers to bring across. Those files are never written to.
 | `tps.log` | One line each time the server drops below 15 TPS (rate-limited) | Append-only; never read back |
 | `chunk_freeze.log` | One line each time a chunk is frozen (overload or crash), resumes, or is unfrozen by command — chunk and block coords, dimension, why (see `server-crash-protection.md`) | Append-only; never read back |
 | `logs/currency_logs.txt` | Two lines per money change — the request and its result — with who did it, the other side, the reason and the Java code that called | Append-only; never read back |
+| `logs/chat_global.txt`, `chat_local.txt`, `chat_friends.txt`, `chat_trade.txt`, `chat_pm.txt`, `chat_team.txt` | One line per chat message, one file per channel: sender (name, UUID), the text and who received it; Global and Local also give the dimension and position. Discord lines go to `chat_global.txt` tagged `[DISCORD]`; local spectator messages are tagged `SPECTATOR_SILENT`, local messages nobody heard `NOBODY_HEARD`, PMs the receiver ignores `IGNORED_BY_TARGET`, and messages stopped by the prohibited-letter filter (rule 2.1) are still written, with the full command typed, tagged `BLOCKED` with the offence number and the mute or ban given | Append-only; never read back |
 
 Cooldown **durations** are ticks (20 = one second) everywhere — kit files, `/kit create`, the
 LuckPerms meta overrides. Cooldown **stamps** are epoch millis, because a tick count restarts with

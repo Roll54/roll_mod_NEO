@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * More max health, a bigger stomach: from {@code hunger.firstExtraBarAt} max health (30) every
  * {@code hunger.healthPerBar} (10) more adds a hunger bar of 20, and food drains that many times faster. A full stomach
- * still lasts as long as vanilla's, it just takes that much more food to fill. Applied to vanilla's {@code FoodData}
+ * lasts as long as vanilla's (twice that at the default {@code hunger.exhaustionScale} of 0.5), it just takes that much more food to fill. Applied to vanilla's {@code FoodData}
  * by {@code FoodDataScalingMixin}; with extra bars healing goes on down to {@code hunger.regenDownTo} food; the config syncs to clients, which need the same max to know whether you can eat.
  */
 public final class HungerScaling {
@@ -38,9 +38,14 @@ public final class HungerScaling {
         return Math.min(maxFood(player) - 2, cfg.regenDownTo);
     }
 
-    /** What one point of exhaustion becomes: as many times faster as there are bars, if {@code hunger.fasterDrain}. */
+    /**
+     * What one point of exhaustion becomes: {@code hunger.exhaustionScale} (0.5), times as many as there are bars if
+     * {@code hunger.fasterDrain}.
+     */
     public static float exhaustionMultiplier(@Nullable Player player) {
         MyConfig.HungerSettings cfg = MyConfig.INSTANCE == null ? null : MyConfig.INSTANCE.hunger;
-        return cfg != null && cfg.fasterDrain ? bars(player) : 1f;
+        if (cfg == null) return 1f;
+        float scale = cfg.exhaustionScale.get();
+        return cfg.fasterDrain ? scale * bars(player) : scale;
     }
 }

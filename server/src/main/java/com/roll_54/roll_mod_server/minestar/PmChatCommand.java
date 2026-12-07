@@ -2,7 +2,9 @@ package com.roll_54.roll_mod_server.minestar;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.roll_54.roll_mod.RollMod;
+import com.roll_54.roll_mod.minestar.chat.ChatChannel;
 import com.roll_54.roll_mod.minestar.chat.ChatChannels;
+import com.roll_54.roll_mod.minestar.chat.ChatLog;
 import com.roll_54.roll_mod.minestar.chat.emoji.EmojiRegistry;
 import com.roll_54.roll_mod.minestar.data.MuteStore;
 import com.roll_54.roll_mod.minestar.interactions.InteractionSettings;
@@ -74,7 +76,11 @@ public final class PmChatCommand {
             ChatChannels.deliverPm(target, incoming, senderName);
         }
 
-        RollMod.LOGGER.info(String.format(Locale.US, "[PM] %s -> %s: \"%s\"", senderName, targetName, text));
+        String logLine = String.format(Locale.US, "%s (%s) -> %s (%s): \"%s\"%s", senderName, sender.getUUID(),
+                targetName, target.getUUID(), text,
+                InteractionSettings.ignores(target.getUUID(), sender.getUUID()) ? " IGNORED_BY_TARGET" : "");
+        RollMod.LOGGER.info("[PM] " + logLine);
+        ChatLog.write(ChatChannel.PM, logLine);
     }
 
     private static Component name(ServerPlayer player) {

@@ -3,6 +3,7 @@ package com.roll_54.roll_mod.minestar.moderation;
 import com.roll_54.roll_mod.RollMod;
 import com.roll_54.roll_mod.minestar.chat.ChatChannel;
 import com.roll_54.roll_mod.minestar.chat.ChatChannels;
+import com.roll_54.roll_mod.minestar.chat.ChatLog;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Component;
@@ -85,7 +86,7 @@ public final class ProhibitedLetters {
         // /lc, which only tells the sender that nobody heard it.
         if (root.equals("lc") && !com.roll_54.roll_mod.minestar.chat.ChatChannels.anyoneHearsLocal(player)) return;
         event.setCanceled(true);
-        punish(player, letter.getAsInt(), "/" + root, channelOf(root), input.substring(space + 1));
+        punish(player, letter.getAsInt(), "/" + root, channelOf(root), input.substring(space + 1), "/" + input);
     }
 
     /**
@@ -95,7 +96,7 @@ public final class ProhibitedLetters {
     public static boolean blockTeamMessage(ServerPlayer author, String text) {
         OptionalInt letter = find(text);
         if (letter.isEmpty()) return false;
-        punish(author, letter.getAsInt(), "the FTB Teams team chat", ChatChannel.TEAM, text);
+        punish(author, letter.getAsInt(), "the FTB Teams team chat", ChatChannel.TEAM, text, "team screen: " + text);
         return true;
     }
 
@@ -116,12 +117,19 @@ public final class ProhibitedLetters {
         OptionalInt letter = find(event.getRawText());
         if (letter.isEmpty()) return;
         event.setCanceled(true);
-        punish(event.getPlayer(), letter.getAsInt(), "chat", ChatChannel.GLOBAL, event.getRawText());
+        punish(event.getPlayer(), letter.getAsInt(), "chat", ChatChannel.GLOBAL, event.getRawText(), "chat: " + event.getRawText());
     }
 
-    private static void punish(ServerPlayer player, int letter, String where, ChatChannel channel, String text) {
+    /**
+     * @param text   the hidden message, shown to operators on hover
+     * @param logged what was typed as a whole (the command with its arguments), for the channel's chat log
+     */
+    private static void punish(ServerPlayer player, int letter, String where, ChatChannel channel, String text,
+                               String logged) {
         String typed = Character.toString(letter);
         announceHidden(player, typed, channel, text);
-        ModerationService.warn("server", player, RULE, "auto: prohibited letter '" + typed + "' in " + where, true);
+        int count = ModerationService.warn("server", player, RULE, "auto: prohibited letter '" + typed + "' in " + where, true);
+        ChatLog.write(channel, String.format(Locale.US, "%s (%s) -> \"%s\" BLOCKED rule=%s (prohibited letter, automatic warning #%d)",
+                player.getGameProfile().getName(), player.getUUID(), logged, RULE, count));
     }
 }

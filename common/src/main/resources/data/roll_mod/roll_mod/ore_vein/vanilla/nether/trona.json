@@ -1,0 +1,82 @@
+{
+  "biomes": "#minecraft:is_nether",
+  "cluster_size": {
+    "min_inclusive": 25,
+    "max_inclusive": 40,
+    "type": "minecraft:uniform"
+  },
+  "density": 0.6,
+  "dimension_filter": [
+    "minecraft:the_nether"
+  ],
+  "discard_chance_on_air_exposure": 0.75,
+  "generator": {
+    "type": "roll_mod:layer",
+    "layer_patterns": [
+      [
+        {
+          "max_size": 4,
+          "min_size": 2,
+          "targets": [
+            [
+              {
+                "material": "trona"
+              }
+            ]
+          ],
+          "weight": 5
+        },
+        {
+          "max_size": 3,
+          "min_size": 2,
+          "targets": [
+            [
+              {
+                "material": "saltpeter"
+              }
+            ]
+          ],
+          "weight": 3
+        },
+        {
+          "max_size": 2,
+          "min_size": 1,
+          "targets": [
+            [
+              {
+                "material": "sulfur"
+              }
+            ]
+          ],
+          "weight": 1
+        }
+      ]
+    ]
+  },
+  "height_range": {
+    "height": {
+      "type": "minecraft:uniform",
+      "max_inclusive": {
+        "absolute": 90
+      },
+      "min_inclusive": {
+        "absolute": 20
+      }
+    }
+  },
+  "layer": "netherrack",
+  "weight": 100,
+  "indicators": [
+    {
+      "type": "roll_mod:surface",
+      "materials": [
+        "trona",
+        "saltpeter",
+        "sulfur"
+      ],
+      "attachment": "either",
+      "tries": 29,
+      "xz_spread": 15
+    }
+  ]
+}

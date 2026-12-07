@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.roll_54.roll_mod.minestar.chat.ChatChannel;
 import com.roll_54.roll_mod.minestar.chat.ChatChannels;
+import com.roll_54.roll_mod.minestar.chat.ChatLog;
 import com.roll_54.roll_mod.minestar.chat.ChatMentions;
 import com.roll_54.roll_mod.minestar.chat.TeamChatCommand;
 import com.roll_54.roll_mod.minestar.data.MuteStore;
@@ -44,7 +45,15 @@ public abstract class AbstractTeamChatMixin {
             ci.cancel();
             return;
         }
-        if (ProhibitedLetters.blockTeamMessage(writer, text.getString())) ci.cancel();
+        if (ProhibitedLetters.blockTeamMessage(writer, text.getString())) {
+            ci.cancel();
+            return;
+        }
+        AbstractTeam team = (AbstractTeam) (Object) this;
+        ChatLog.write(ChatChannel.TEAM, String.format(java.util.Locale.US, "%s (%s) team=%s -> \"%s\" recipients=[%s]",
+                writer.getGameProfile().getName(), from, team.getId(), text.getString(),
+                team.getOnlineMembers().stream().map(p -> p.getGameProfile().getName())
+                        .collect(java.util.stream.Collectors.joining(", "))));
     }
 
     @WrapOperation(method = "sendMessage(Ljava/util/UUID;Lnet/minecraft/network/chat/Component;)V",

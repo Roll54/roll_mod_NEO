@@ -4,6 +4,7 @@ import com.roll_54.roll_mod.minestar.chat.ChatButton;
 import com.roll_54.roll_mod.minestar.chat.ChatChannel;
 import com.roll_54.roll_mod.minestar.chat.ChatChannels;
 import com.roll_54.roll_mod.minestar.chat.ChatHistory;
+import com.roll_54.roll_mod.minestar.chat.ChatLog;
 import com.roll_54.roll_mod.minestar.chat.ChatMentions;
 import com.roll_54.roll_mod.minestar.chat.emoji.EmojiRegistry;
 import com.roll_54.roll_mod.minestar.data.MuteStore;
@@ -249,38 +250,42 @@ public class ChatHandler {
         if (recList.isEmpty()) recList = "none";
         Vec3 pos = sender.position();
 
-        String logMessage = String.format(Locale.US, "[GLOBAL] %s (%s) @%s pos=%.1f %.1f %.1f -> \"%s\" recipients=[%s]",
+        String logMessage = String.format(Locale.US, "%s (%s) @%s pos=%.1f %.1f %.1f -> \"%s\" recipients=[%s]",
                 sender.getGameProfile().getName(), sender.getUUID(), sender.level().dimension().location(),
                 pos.x, pos.y, pos.z, message, recList);
-        RollMod.LOGGER.info(logMessage);
+        RollMod.LOGGER.info("[GLOBAL] " + logMessage);
+        ChatLog.write(ChatChannel.GLOBAL, logMessage);
     }
 
     private static void logLocal(ServerPlayer sender, String message, List<ServerPlayer> recipients) {
         String recList = recipients.stream().map(p -> p.getGameProfile().getName()).collect(Collectors.joining(", "));
         Vec3 pos = sender.position();
 
-        String logMessage = String.format(Locale.US, "[LOCAL] %s (%s) @%s pos=%.1f %.1f %.1f -> \"%s\" recipients=[%s]",
+        String logMessage = String.format(Locale.US, "%s (%s) @%s pos=%.1f %.1f %.1f -> \"%s\" recipients=[%s]",
                 sender.getGameProfile().getName(), sender.getUUID(), sender.level().dimension().location(),
                 pos.x, pos.y, pos.z, message, recList);
-        RollMod.LOGGER.info(logMessage);
+        RollMod.LOGGER.info("[LOCAL] " + logMessage);
+        ChatLog.write(ChatChannel.LOCAL, logMessage);
     }
 
     private static void logLocalSpectator(ServerPlayer sender, String message, List<ServerPlayer> recipients) {
         String recList = recipients.stream().map(p -> p.getGameProfile().getName()).collect(Collectors.joining(", "));
         Vec3 pos = sender.position();
 
-        String logMessage = String.format(Locale.US, "[LOCAL] %s (%s) @%s pos=%.1f %.1f %.1f -> \"%s\" SPECTATOR_SILENT recipients=[%s]",
+        String logMessage = String.format(Locale.US, "%s (%s) @%s pos=%.1f %.1f %.1f -> \"%s\" SPECTATOR_SILENT recipients=[%s]",
                 sender.getGameProfile().getName(), sender.getUUID(), sender.level().dimension().location(),
                 pos.x, pos.y, pos.z, message, recList);
-        RollMod.LOGGER.info(logMessage);
+        RollMod.LOGGER.info("[LOCAL] " + logMessage);
+        ChatLog.write(ChatChannel.LOCAL, logMessage);
     }
 
     private static void logLocalNobody(ServerPlayer sender, String message) {
         Vec3 pos = sender.position();
 
-        String logMessage = String.format(Locale.US, "[LOCAL] %s (%s) @%s pos=%.1f %.1f %.1f -> \"%s\" NOBODY_HEARD",
+        String logMessage = String.format(Locale.US, "%s (%s) @%s pos=%.1f %.1f %.1f -> \"%s\" NOBODY_HEARD",
                 sender.getGameProfile().getName(), sender.getUUID(), sender.level().dimension().location(),
                 pos.x, pos.y, pos.z, message);
-        RollMod.LOGGER.info(logMessage);
+        RollMod.LOGGER.info("[LOCAL] " + logMessage);
+        ChatLog.write(ChatChannel.LOCAL, logMessage);
     }
 }

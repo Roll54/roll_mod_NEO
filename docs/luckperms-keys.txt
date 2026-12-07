@@ -173,10 +173,14 @@ meta as unset, and the mod falls back to the defaults given here.
 --------------------------------------------------------------------------------
  rollmod.fly.use
 --------------------------------------------------------------------------------
-  May use /fly. The toggle is remembered in the player's own data, so it
-  survives a logout, a death and a portal; take the node away and their flight
-  ends at their next login, but the toggle stays set, so giving the rank back
-  gives the flight back too.
+  May use /fly, on top of the fly group (see "Groups" below): the group is for
+  the rank, this node is for one player, e.g. for a limited time:
+    /lp user <name> permission settemp rollmod.fly.use true 30d
+  The toggle is remembered in the player's own data, so it survives a logout,
+  a death and a portal; take the node away (or let a settemp run out) and
+  their flight ends at their next login, respawn or dimension change - not the
+  moment it expires - but the toggle stays set, so giving the node back gives
+  the flight back too.
 
   Dimensions where /fly is refused are config, not LuckPerms: roll_mod.json5 ->
   fly.blacklistedDimensions. There is nothing to bypass them with, on purpose.
@@ -416,4 +420,5 @@ Groups (not nodes, not meta): /back and /fly
            Works like FTB Essentials: a history of the places you teleported from and died at; each
            /back goes to the newest one and drops it.
  /fly    - players in the LuckPerms group "media", or in any group that inherits it, and operators.
-           Config: back.flyGroup (default "media"). Replaces the old fly permission node.
+           Config: back.flyGroup (default "media"). The permission rollmod.fly.use also allows /fly,
+           for granting it to one player (temporary grants with settemp included).

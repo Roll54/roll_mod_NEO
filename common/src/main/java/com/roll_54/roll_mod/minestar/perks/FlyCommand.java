@@ -35,7 +35,7 @@ public final class FlyCommand {
 
     /** Built fresh for each registration rather than redirected — the tree is one node deep. */
     private static LiteralArgumentBuilder<CommandSourceStack> tree() {
-        // Media (and the groups inheriting it) and operators only; see LuckPermsCompat.canFly.
+        // Media (and the groups inheriting it), rollmod.fly.use and operators only; see LuckPermsCompat.canFly.
         return Commands.literal("fly")
                 .requires(source -> source.getPlayer() == null
                         || com.roll_54.roll_mod.economy.vendingblock.auction.LuckPermsCompat.canFly(source.getPlayer()))

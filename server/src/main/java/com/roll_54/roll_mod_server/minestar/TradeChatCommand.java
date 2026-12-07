@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.roll_54.roll_mod.RollMod;
 import com.roll_54.roll_mod.minestar.chat.ChatChannel;
 import com.roll_54.roll_mod.minestar.chat.ChatChannels;
+import com.roll_54.roll_mod.minestar.chat.ChatLog;
 import com.roll_54.roll_mod.minestar.chat.ChatHistory;
 import com.roll_54.roll_mod.minestar.chat.ChatMentions;
 import com.roll_54.roll_mod.minestar.chat.emoji.EmojiRegistry;
@@ -64,8 +65,10 @@ public final class TradeChatCommand {
         ChatMentions.ping(sender, ChatChannel.TRADE, text, recipients);
         ChatHistory.add(ChatChannel.TRADE, line, sender);
 
-        RollMod.LOGGER.info(String.format(Locale.US, "[TRADE] %s (%s) -> \"%s\" recipients=[%s]",
+        String logLine = String.format(Locale.US, "%s (%s) -> \"%s\" recipients=[%s]",
                 sender.getGameProfile().getName(), sender.getUUID(), text,
-                recipients.stream().map(p -> p.getGameProfile().getName()).collect(Collectors.joining(", "))));
+                recipients.stream().map(p -> p.getGameProfile().getName()).collect(Collectors.joining(", ")));
+        RollMod.LOGGER.info("[TRADE] " + logLine);
+        ChatLog.write(ChatChannel.TRADE, logLine);
     }
 }

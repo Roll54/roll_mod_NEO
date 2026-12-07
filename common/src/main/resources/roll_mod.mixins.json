@@ -49,6 +49,7 @@
     "PhantomSpawnerMixin",
     "PlayerAdvancementsMixin",
     "PlayerListBroadcastMixin",
+    "PlayerListLoginGateMixin",
     "CommandSourceStackDevFeedMixin",
     "ServerPlayerDiscordLineMixin",
     "ShearsItemMixin",

@@ -74,7 +74,8 @@ public final class TeamChatCommand {
             if (player != null) online.add(player);
         }
 
-        if (!TeamsFacade.get().sendTeamMessage(sender, text)) {
+        boolean viaFtb = TeamsFacade.get().sendTeamMessage(sender, text);
+        if (!viaFtb) {
             Component line = line(sender.server, sender.getDisplayName(), text);
             online.forEach(player -> ChatChannels.deliver(player, ChatChannel.TEAM, line, sender.getUUID()));
             ChatMentions.ping(sender, ChatChannel.TEAM, text, online);
@@ -84,8 +85,11 @@ public final class TeamChatCommand {
                     Component.translatable("msg.roll_mod.chat.team.nobody").withStyle(ChatFormatting.GRAY));
         }
 
-        RollMod.LOGGER.info(String.format(Locale.US, "[TEAM] %s (%s) team=%s -> \"%s\" recipients=[%s]",
+        String logLine = String.format(Locale.US, "%s (%s) team=%s -> \"%s\" recipients=[%s]",
                 sender.getGameProfile().getName(), sender.getUUID(), team.teamId(), text,
-                online.stream().map(p -> p.getGameProfile().getName()).collect(Collectors.joining(", "))));
+                online.stream().map(p -> p.getGameProfile().getName()).collect(Collectors.joining(", ")));
+        RollMod.LOGGER.info("[TEAM] " + logLine);
+        // Through FTB Teams' chat, AbstractTeamChatMixin writes the chat log line (it sees the team screen's too).
+        if (!viaFtb) ChatLog.write(ChatChannel.TEAM, logLine);
     }
 }

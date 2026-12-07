@@ -105,7 +105,7 @@ public class MyConfig extends Config {
         public int cooldownSeconds = 30;
         @Comment("LuckPerms group (or any group inheriting it) that may use /back and sees its hub button. Operators always may.")
         public String group = "prime";
-        @Comment("LuckPerms group (or any group inheriting it) that may use /fly. Operators always may.")
+        @Comment("LuckPerms group (or any group inheriting it) that may use /fly. Players with the permission rollmod.fly.use and operators always may.")
         public String flyGroup = "media";
     }
 
@@ -157,7 +157,7 @@ public class MyConfig extends Config {
         @Comment("""
                 Dimensions where /fly is refused (namespaced ids, e.g. "minecraft:the_nether").
                 A player who enters one while flying is put back on their feet and told why.
-                Access to the command itself is the LuckPerms permission 'rollmod.fly.use'.
+                Access to the command itself is the LuckPerms group back.flyGroup or the permission 'rollmod.fly.use'.
                 """)
         public ArrayList<String> blacklistedDimensions = new ArrayList<String>();
     }
@@ -284,6 +284,12 @@ public class MyConfig extends Config {
             as vanilla's but takes more food to fill.
             """)
         public boolean fasterDrain = true;
+
+        @Comment("""
+            Every bit of exhaustion (sprinting, jumping, mining, healing...) is multiplied by this before it reaches the
+            stomach: 0.5 = food lasts twice as long. Applied on top of fasterDrain.
+            """)
+        public ValidatedFloat exhaustionScale = new ValidatedFloat(0.5f, 10f, 0f);
 
         @Comment("""
             With extra hunger bars, natural regeneration keeps healing while food is at least this (vanilla stops below
