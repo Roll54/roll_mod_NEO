@@ -1,7 +1,10 @@
 package com.roll_54.roll_mod.minestar.moderation;
 
 import com.roll_54.roll_mod.RollMod;
+import com.roll_54.roll_mod.minestar.chat.ChatChannel;
+import com.roll_54.roll_mod.minestar.chat.ChatChannels;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.EventPriority;
@@ -22,7 +25,7 @@ import java.util.Set;
  *
  * <p>Covers every way a player talks: the channel commands the chat buttons send ({@code /gc},
  * {@code /lc}, {@code /fc}, {@code /tc}), private and emote commands ({@link #CHAT_COMMANDS}), and
- * plain chat. A {@code /lc} message with no other player within the Local radius reaches nobody, so it is let
+ * plain chat. Where a message is hidden, its channel says so to the author and to the operators online. A {@code /lc} message with no other player within the Local radius reaches nobody, so it is let
  * through without a warning. The commands are caught on {@link CommandEvent}, before they run, so a blocked
  * {@code /gc} never posts its own chat event and is warned for once.
  */
@@ -36,12 +39,28 @@ public final class ProhibitedLetters {
 
     /** Commands whose arguments are a message someone else reads; namespace and {@code /} stripped. */
     private static final Set<String> CHAT_COMMANDS = Set.of(
-            "gc", "lc", "fc", "tc",
+            "gc", "lc", "fc", "tc", "pm",
             "msg", "tell", "w", "r", "reply", "me", "say", "teammsg", "tm");
 
     private ProhibitedLetters() {}
 
     /** The first prohibited letter in {@code text}, as typed. */
+    /**
+     * Says in the channel the message was written to that it was hidden: to its author, and to every operator online
+     * (permission level 2) — nobody else. Operators see whose it was, with the hidden text on hover.
+     */
+    private static void announceHidden(ServerPlayer author, String typed, ChatChannel channel, String text) {
+        ChatChannels.deliver(author, channel, Component.translatable("msg.roll_mod.moderation.prohibited_letter", typed)
+                .withStyle(ChatFormatting.RED));
+        Component forStaff = Component.translatable("msg.roll_mod.moderation.prohibited_letter.staff",
+                        author.getGameProfile().getName(), typed)
+                .withStyle(style -> style.withColor(ChatFormatting.RED).withHoverEvent(new HoverEvent(
+                        HoverEvent.Action.SHOW_TEXT, Component.literal(text).withStyle(ChatFormatting.GRAY))));
+        for (ServerPlayer op : author.server.getPlayerList().getPlayers()) {
+            if (op != author && op.hasPermissions(2)) ChatChannels.deliver(op, channel, forStaff);
+        }
+    }
+
     public static OptionalInt find(String text) {
         return text.codePoints()
                 .filter(c -> LETTERS.contains(Character.toLowerCase(c)))
@@ -66,7 +85,19 @@ public final class ProhibitedLetters {
         // /lc, which only tells the sender that nobody heard it.
         if (root.equals("lc") && !com.roll_54.roll_mod.minestar.chat.ChatChannels.anyoneHearsLocal(player)) return;
         event.setCanceled(true);
-        punish(player, letter.getAsInt(), "/" + root);
+        punish(player, letter.getAsInt(), "/" + root, channelOf(root), input.substring(space + 1));
+    }
+
+    /** The channel a chat command writes to, where the "hidden" notice goes. */
+    private static ChatChannel channelOf(String root) {
+        return switch (root) {
+            case "lc" -> ChatChannel.LOCAL;
+            case "fc" -> ChatChannel.FRIENDS;
+            case "tc" -> ChatChannel.TRADE;
+            case "pm", "msg", "tell", "w", "r", "reply" -> ChatChannel.PM;
+            case "teammsg", "tm" -> ChatChannel.TEAM;
+            default -> ChatChannel.GLOBAL; // gc, me, say
+        };
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -74,13 +105,12 @@ public final class ProhibitedLetters {
         OptionalInt letter = find(event.getRawText());
         if (letter.isEmpty()) return;
         event.setCanceled(true);
-        punish(event.getPlayer(), letter.getAsInt(), "chat");
+        punish(event.getPlayer(), letter.getAsInt(), "chat", ChatChannel.GLOBAL, event.getRawText());
     }
 
-    private static void punish(ServerPlayer player, int letter, String where) {
+    private static void punish(ServerPlayer player, int letter, String where, ChatChannel channel, String text) {
         String typed = Character.toString(letter);
-        player.sendSystemMessage(Component.translatable("msg.roll_mod.moderation.prohibited_letter", typed)
-                .withStyle(ChatFormatting.RED));
+        announceHidden(player, typed, channel, text);
         ModerationService.warn("server", player, RULE, "auto: prohibited letter '" + typed + "' in " + where, true);
     }
 }
