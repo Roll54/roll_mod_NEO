@@ -39,7 +39,21 @@ public final class TeamChatCommand {
                         })));
     }
 
-    private static void send(ServerPlayer sender, String text) {
+    /** The Team channel's line for a team message: its tag, the writer, the text in aqua with "@Name" pings. */
+    public static Component line(net.minecraft.server.MinecraftServer server, Component writer, String text) {
+        return Component.literal("")
+                .append(Component.translatable("msg.roll_mod.chat.team.tag").withStyle(ChatFormatting.DARK_AQUA))
+                .append(writer)
+                .append(Component.literal(": ").withStyle(ChatFormatting.WHITE))
+                .append(ChatMentions.text(server, text, ChatFormatting.AQUA));
+    }
+
+    /**
+     * Sends a team message: {@code /tm}, and plain chat while FTB Teams' "redirect chat to team" is on. Goes through FTB
+     * Teams' own team chat, so it is also in the chat of its team screen and its history; the FTB Teams mixin
+     * ({@code AbstractTeamChatMixin}) delivers it to the Team channel. Without FTB Teams' chat it is delivered here.
+     */
+    public static void send(ServerPlayer sender, String text) {
         if (text.isEmpty()) return;
         if (MuteStore.isMuted(sender.getUUID())) {
             ChatChannels.deliver(sender, ChatChannel.TEAM,
@@ -60,14 +74,11 @@ public final class TeamChatCommand {
             if (player != null) online.add(player);
         }
 
-        Component line = Component.literal("")
-                .append(Component.translatable("msg.roll_mod.chat.team.tag").withStyle(ChatFormatting.DARK_AQUA))
-                .append(sender.getDisplayName())
-                .append(Component.literal(": ").withStyle(ChatFormatting.WHITE))
-                .append(ChatMentions.text(sender.server, text, ChatFormatting.AQUA));
-
-        online.forEach(player -> ChatChannels.deliver(player, ChatChannel.TEAM, line, sender.getUUID()));
-        ChatMentions.ping(sender, ChatChannel.TEAM, text, online);
+        if (!TeamsFacade.get().sendTeamMessage(sender, text)) {
+            Component line = line(sender.server, sender.getDisplayName(), text);
+            online.forEach(player -> ChatChannels.deliver(player, ChatChannel.TEAM, line, sender.getUUID()));
+            ChatMentions.ping(sender, ChatChannel.TEAM, text, online);
+        }
         if (online.size() <= 1) {
             ChatChannels.deliver(sender, ChatChannel.TEAM,
                     Component.translatable("msg.roll_mod.chat.team.nobody").withStyle(ChatFormatting.GRAY));

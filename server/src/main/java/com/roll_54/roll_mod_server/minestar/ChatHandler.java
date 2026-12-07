@@ -78,6 +78,12 @@ public class ChatHandler {
     public static void onServerChat(ServerChatEvent event) {
         if (RELAYING.get() == event) return;
         event.setCanceled(true);
+        // FTB Teams' "redirect chat to team": its own listener never sees the cancelled event, so the team message is
+        // sent from here, through its team chat.
+        if (com.roll_54.roll_mod.compat.ftb.TeamsFacade.get().chatRedirected(event.getPlayer())) {
+            com.roll_54.roll_mod.minestar.chat.TeamChatCommand.send(event.getPlayer(), event.getRawText().trim());
+            return;
+        }
         event.getPlayer().sendSystemMessage(Component.translatable("msg.roll_mod.chat.use_commands").withStyle(ChatFormatting.GRAY));
     }
 

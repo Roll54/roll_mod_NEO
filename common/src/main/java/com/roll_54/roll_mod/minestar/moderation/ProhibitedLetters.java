@@ -88,6 +88,17 @@ public final class ProhibitedLetters {
         punish(player, letter.getAsInt(), "/" + root, channelOf(root), input.substring(space + 1));
     }
 
+    /**
+     * For messages that reach a channel without a command or chat event (FTB Teams' team screen): true, and the author
+     * warned and told, when {@code text} has a prohibited letter, so the caller drops it.
+     */
+    public static boolean blockTeamMessage(ServerPlayer author, String text) {
+        OptionalInt letter = find(text);
+        if (letter.isEmpty()) return false;
+        punish(author, letter.getAsInt(), "the FTB Teams team chat", ChatChannel.TEAM, text);
+        return true;
+    }
+
     /** The channel a chat command writes to, where the "hidden" notice goes. */
     private static ChatChannel channelOf(String root) {
         return switch (root) {

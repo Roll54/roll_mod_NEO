@@ -42,6 +42,22 @@ public final class FTBTeamsFacadeImpl implements TeamsFacade {
     }
 
     @Override
+    public boolean sendTeamMessage(ServerPlayer sender, String text) {
+        var api = FTBTeamsAPI.api();
+        if (!api.isManagerLoaded()) return false;
+        var team = api.getManager().getTeamForPlayer(sender).filter(Team::isPartyTeam).orElse(null);
+        if (team == null) return false;
+        team.sendMessage(sender.getUUID(), net.minecraft.network.chat.Component.literal(text));
+        return true;
+    }
+
+    @Override
+    public boolean chatRedirected(ServerPlayer player) {
+        var api = FTBTeamsAPI.api();
+        return api.isManagerLoaded() && api.getManager().isChatRedirected(player);
+    }
+
+    @Override
     public boolean sameParty(ServerPlayer player, UUID other) {
         return party(player).map(party -> party.members().contains(other)).orElse(false);
     }

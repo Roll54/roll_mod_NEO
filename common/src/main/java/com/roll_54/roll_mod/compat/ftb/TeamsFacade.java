@@ -60,6 +60,20 @@ public interface TeamsFacade {
      * team-shaped questions above answer no — so a player who has asked for team-only teleports
      * gets exactly that rather than an accidental free-for-all.
      */
+    /**
+     * Sends {@code text} to the player's party through FTB Teams' own team chat (its message history and the chat in
+     * its team screen); roll_mod's mixin on it puts the line in the Team channel of every online member. False when
+     * there is no party or no FTB Teams, and nothing was sent.
+     */
+    default boolean sendTeamMessage(ServerPlayer sender, String text) {
+        return false;
+    }
+
+    /** Whether the player switched FTB Teams' "redirect chat to team" on, so their plain chat goes to the team. */
+    default boolean chatRedirected(ServerPlayer player) {
+        return false;
+    }
+
     TeamsFacade NONE = player -> Optional.empty();
 
     static TeamsFacade get() {
