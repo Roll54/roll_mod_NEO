@@ -6,7 +6,8 @@
   "mixins": [
     "StorageTierUpgradeItemMixin",
     "GadgetPasteStorageMixin",
-    "TankCutByGadgetMixin"
+    "TankCutByGadgetMixin",
+    "InteractionCheckGuardMixin"
   ],
   "injectors": {
     "defaultRequire": 0
