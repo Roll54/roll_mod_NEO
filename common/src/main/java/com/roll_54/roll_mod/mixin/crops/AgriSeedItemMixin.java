@@ -37,6 +37,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(AgriSeedItem.class)
 public abstract class AgriSeedItemMixin {
 
+    /**
+     * A seed used on a snow layer: the click lands on the snow, which is no soil, so AgriCraft fell through to plain
+     * block placement and the seed was spent with nothing planted (a player's bug report). The click is handed on as
+     * one on top of the block under the snow — AgriCraft's own "plant on soil" path, which replaces the snow layer with
+     * the crop as it would any replaceable block. Deeper snow is not replaceable there, so the seed is simply kept.
+     */
+    @Inject(method = "useOn", at = @At("HEAD"), cancellable = true)
+    private void roll_mod$plantThroughSnowLayer(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        if (context.getPlayer() == null || !level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.SNOW)) return;
+        BlockPos below = pos.below();
+        if (AgriApi.getSoil(level, below).isEmpty()) {
+            // No soil under the snow: nothing can be planted, and the seed must not be spent trying.
+            cir.setReturnValue(InteractionResult.PASS);
+            return;
+        }
+        net.minecraft.world.phys.BlockHitResult onTop = new net.minecraft.world.phys.BlockHitResult(
+                net.minecraft.world.phys.Vec3.atCenterOf(below).add(0, 0.5, 0), net.minecraft.core.Direction.UP, below, false);
+        cir.setReturnValue(((AgriSeedItem) (Object) this).useOn(new UseOnContext(context.getPlayer(), context.getHand(), onTop)));
+    }
+
     @Inject(method = "useOn", at = @At("HEAD"), cancellable = true)
     private void roll_mod$dontConsumeGenomelessSeeds(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir) {
         ItemStack stack = context.getItemInHand();
