@@ -29,8 +29,8 @@ player's tick.
 
 | Reason | Trigger | Thaws |
 |--------|---------|-------|
-| `crash` | An entity, block entity (its tick or its `onLoad`), scheduled tick or random tick inside the chunk threw | Only by `/rollmod admin chunkfreeze unfreeze` or a restart — whatever threw will most likely throw again |
-| `manual` | Staff ran `/rollmod admin chunkfreeze pause [<player>]` | Only by `/rollmod admin chunkfreeze unfreeze` or a restart |
+| `crash` | An entity, block entity (its tick or its `onLoad`), scheduled tick or random tick inside the chunk threw | Only by `/rollmod admin chunkfreeze unfreeze` (it stays frozen across restarts) — whatever threw will most likely throw again |
+| `manual` | Staff ran `/rollmod admin chunkfreeze pause [<player>]` | Only by `/rollmod admin chunkfreeze unfreeze` (it stays frozen across restarts) |
 | `overload` | At least `chunkGuard.entityLimit` (200) non-player entities in the chunk, counted every `scanIntervalTicks` | By itself, once the count drops below `chunkGuard.resumeBelow` (150) |
 
 Block entity `onLoad` needs its own guard. NeoForge calls it for freshly loaded block entities at the top
@@ -63,7 +63,29 @@ command:
 [2026-10-18 14:01:14] resumed chunk 0,0 (blocks 8,8) in minecraft:overworld: 10 entities
 ```
 
-Frozen chunks are kept in memory only and are cleared when the server stops.
+Frozen chunks are saved with the world (`<world>/data/roll_mod_frozen_chunks.dat`) and stay frozen after a
+restart. An overload-frozen chunk thaws at the first scan after the restart if it is back under the limit.
+
+### Freeze details (why a chunk froze)
+
+Every freeze records an **incident** with it (`crash/FreezeIncident.java`): dimension, chunk, wall-clock time and
+game tick, and exactly one cause:
+
+| Cause | Data |
+|-------|------|
+| `EXCEPTION` (reason `crash`) | Exception class, message, stack trace (at most 64 frames over the whole `Caused by` chain, marked when cut), and what was ticking: entity, block entity, block or fluid, its id, position and phase (tick, onLoad, scheduled tick, random tick) |
+| `ENTITY_OVERLOAD` (reason `overload`) | Entity count, the limit it hit, and the 10 most common entity types in the chunk |
+| `MANUAL` (reason `manual`) | Who paused it: player name and UUID, or `console`. The command takes no reason |
+
+`/rollmod admin chunkfreeze info [<chunkX> <chunkZ>]` (op level 2, players only) opens the details screen for a chunk
+in your dimension, by default the one you stand in. The server sends that one chunk's data in answer; nothing is
+synced ahead. A freeze saved without an incident (or with one that can't be read) shows as `UNKNOWN (legacy)` with
+the reason, time and detail the freeze itself kept.
+
+The screen also lists what the **tick guards** caught since the chunk froze: every exception that goes through
+`CrashReporter.reportGuarded` (whole tick, per level, DimThreads, inventory) is kept in `TickGuardLog`
+(`<world>/data/roll_mod_tick_guard.dat`), one entry per failure with its repeat count and what was being ticked,
+the newest 100. The 20 newest since the freeze come with their stack trace; pick one to see it and copy it.
 
 ### Command
 
@@ -72,6 +94,7 @@ Op level 2.
 | Command | What it does |
 |---------|--------------|
 | `/rollmod admin chunkfreeze list` | Every frozen chunk: dimension, chunk coords (clickable), reason, minutes frozen, and what triggered it |
+| `/rollmod admin chunkfreeze info [<chunkX> <chunkZ>]` | Open the freeze details screen for a chunk in your dimension (default: the one you stand in) |
 | `/rollmod admin chunkfreeze pause` | Pause the chunk you are standing in |
 | `/rollmod admin chunkfreeze pause <player>` | Pause the chunk that online player is standing in. The player keeps ticking (players always do); everything else there stops |
 | `/rollmod admin chunkfreeze unfreeze` | Thaw the chunk you are standing in |

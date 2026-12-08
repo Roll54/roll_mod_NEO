@@ -92,6 +92,22 @@ public final class FlyService {
         }
     }
 
+    /**
+     * For a player who is flying by {@code /fly} right now: takes flight away, and says why, once the
+     * rank or the timed {@code rollmod.fly.use} has run out. Run every few seconds
+     * ({@link PerkEvents}), because LuckPerms drops an expired node without any event the game sees.
+     * The flag stays, so buying flight again brings it straight back.
+     */
+    public static void recheck(ServerPlayer player) {
+        AttributeInstance instance = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+        if (instance == null || !instance.hasModifier(MODIFIER_ID)) return;
+        if (LuckPermsCompat.canFly(player)) return;
+        instance.removeModifier(MODIFIER_ID);
+        player.sendSystemMessage(Component.translatableWithFallback("msg.roll_mod.fly.expired",
+                // Clients older than this key show the fallback instead of the raw key.
+                "Ваш політ закінчився — ви повертаєтесь на землю.").withStyle(ChatFormatting.RED));
+    }
+
     /** Whether {@code /fly} works in the dimension the player is standing in. */
     public static boolean allowedHere(ServerPlayer player) {
         return !MyConfig.INSTANCE.fly.blacklistedDimensions

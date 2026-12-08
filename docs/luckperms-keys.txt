@@ -178,9 +178,11 @@ meta as unset, and the mod falls back to the defaults given here.
     /lp user <name> permission settemp rollmod.fly.use true 30d
   The toggle is remembered in the player's own data, so it survives a logout,
   a death and a portal; take the node away (or let a settemp run out) and
-  their flight ends at their next login, respawn or dimension change - not the
-  moment it expires - but the toggle stays set, so giving the node back gives
-  the flight back too.
+  their flight ends within 5 seconds, with a chat message ("flight has run
+  out"), but the toggle stays set, so giving the node back gives the flight
+  back too. The shop's "Політ 30д." product grants exactly this settemp.
+  It must be a permission, not meta: "meta set rollmod.fly.use true" does
+  nothing.
 
   Dimensions where /fly is refused are config, not LuckPerms: roll_mod.json5 ->
   fly.blacklistedDimensions. There is nothing to bypass them with, on purpose.

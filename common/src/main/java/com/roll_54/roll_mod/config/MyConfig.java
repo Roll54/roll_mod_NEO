@@ -239,8 +239,8 @@ public class MyConfig extends Config {
         // Plain fields, not Validated*: :server reads these and can't see fzzy_config's types.
         @Comment("""
             Freeze a chunk (no entity, block entity, scheduled, random ticks or natural spawning) when something
-            ticking inside it throws, instead of crashing the server. Stays frozen until '/rollmod admin chunkfreeze unfreeze'
-            or a restart.
+            ticking inside it throws, instead of crashing the server. Stays frozen, restarts included, until
+            '/rollmod admin chunkfreeze unfreeze'; '/rollmod admin chunkfreeze info' shows why it froze.
             """)
         public boolean freezeOnCrash = true;
 

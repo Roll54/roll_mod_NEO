@@ -3,6 +3,7 @@ package com.roll_54.roll_mod_server.mixin.crash;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.roll_54.roll_mod_server.crash.CrashReporter;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -41,7 +42,8 @@ public class InventoryTickGuardMixin {
             original.call(stack, level, entity, slot, selected);
         } catch (Throwable t) {
             if (player.getServer() == null) throw t;
-            CrashReporter.report(player.getServer(), t);
+            CrashReporter.reportGuarded(player.getServer(), t, "inventory tick of " + player.getGameProfile().getName()
+                    + ", slot " + slot + " (" + BuiltInRegistries.ITEM.getKey(stack.getItem()) + ")");
         }
     }
 }

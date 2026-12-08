@@ -30,7 +30,7 @@ public class MinecraftServerLevelTickGuardMixin {
         try {
             original.call(level, hasTimeLeft);
         } catch (Throwable t) {
-            CrashReporter.report((MinecraftServer) (Object) this, t);
+            CrashReporter.reportGuarded((MinecraftServer) (Object) this, t, "level tick pre-event in " + level.dimension().location());
         }
     }
 
@@ -43,7 +43,7 @@ public class MinecraftServerLevelTickGuardMixin {
         try {
             original.call(level, hasTimeLeft);
         } catch (Throwable t) {
-            CrashReporter.report((MinecraftServer) (Object) this, t);
+            CrashReporter.reportGuarded((MinecraftServer) (Object) this, t, "level tick in " + level.dimension().location());
         }
     }
 
@@ -56,7 +56,7 @@ public class MinecraftServerLevelTickGuardMixin {
         try {
             original.call(level, hasTimeLeft);
         } catch (Throwable t) {
-            CrashReporter.report((MinecraftServer) (Object) this, t);
+            CrashReporter.reportGuarded((MinecraftServer) (Object) this, t, "level tick post-event in " + level.dimension().location());
         }
     }
 }

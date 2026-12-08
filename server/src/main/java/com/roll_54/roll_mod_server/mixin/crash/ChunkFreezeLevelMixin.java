@@ -3,6 +3,8 @@ package com.roll_54.roll_mod_server.mixin.crash;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.roll_54.roll_mod_server.crash.ChunkFreezer;
+import com.roll_54.roll_mod_server.crash.FreezeIncident;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -37,7 +39,8 @@ public abstract class ChunkFreezeLevelMixin {
         try {
             original.call(consumer, entity);
         } catch (Throwable t) {
-            if (!ChunkFreezer.freezeForCrash((Level) (Object) this, e.chunkPosition().toLong(), "entity " + e, t)) throw ChunkFreezer.rethrow(t);
+            if (!ChunkFreezer.freezeForCrash((Level) (Object) this, e.chunkPosition().toLong(), "entity " + e,
+                    new FreezeIncident.Target("ENTITY", EntityType.getKey(e.getType()).toString(), e.blockPosition(), "tick"), t)) throw ChunkFreezer.rethrow(t);
         }
     }
 
@@ -57,7 +60,8 @@ public abstract class ChunkFreezeLevelMixin {
                 onLoad.accept(be);
             } catch (Throwable t) {
                 if (!ChunkFreezer.freezeForCrash((Level) (Object) this, ChunkPos.asLong(be.getBlockPos()),
-                        "onLoad of block entity " + BlockEntityType.getKey(be.getType()) + " at " + be.getBlockPos().toShortString(), t)) {
+                        "onLoad of block entity " + BlockEntityType.getKey(be.getType()) + " at " + be.getBlockPos().toShortString(),
+                        new FreezeIncident.Target("BLOCK_ENTITY", String.valueOf(BlockEntityType.getKey(be.getType())), be.getBlockPos(), "onLoad"), t)) {
                     throw ChunkFreezer.rethrow(t);
                 }
             }
@@ -72,7 +76,8 @@ public abstract class ChunkFreezeLevelMixin {
             original.call(ticker);
         } catch (Throwable t) {
             if (!ChunkFreezer.freezeForCrash((Level) (Object) this, ChunkPos.asLong(ticker.getPos()),
-                    "block entity " + ticker.getType() + " at " + ticker.getPos().toShortString(), t)) throw ChunkFreezer.rethrow(t);
+                    "block entity " + ticker.getType() + " at " + ticker.getPos().toShortString(),
+                    new FreezeIncident.Target("BLOCK_ENTITY", ticker.getType(), ticker.getPos(), "tick"), t)) throw ChunkFreezer.rethrow(t);
         }
     }
 }

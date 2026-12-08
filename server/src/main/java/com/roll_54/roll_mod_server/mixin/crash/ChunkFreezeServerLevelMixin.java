@@ -4,6 +4,8 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.roll_54.roll_mod_server.crash.ChunkFreezer;
+import com.roll_54.roll_mod_server.crash.FreezeIncident;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -53,7 +55,8 @@ public abstract class ChunkFreezeServerLevelMixin {
         try {
             original.call(state, level, pos, random);
         } catch (Throwable t) {
-            if (!ChunkFreezer.freezeForCrash(level, ChunkPos.asLong(pos), "scheduled tick of " + state + " at " + pos.toShortString(), t)) throw ChunkFreezer.rethrow(t);
+            if (!ChunkFreezer.freezeForCrash(level, ChunkPos.asLong(pos), "scheduled tick of " + state + " at " + pos.toShortString(),
+                    new FreezeIncident.Target("BLOCK", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), pos, "scheduled tick"), t)) throw ChunkFreezer.rethrow(t);
         }
     }
 
@@ -64,7 +67,8 @@ public abstract class ChunkFreezeServerLevelMixin {
         try {
             original.call(state, level, pos);
         } catch (Throwable t) {
-            if (!ChunkFreezer.freezeForCrash(level, ChunkPos.asLong(pos), "scheduled tick of " + state + " at " + pos.toShortString(), t)) throw ChunkFreezer.rethrow(t);
+            if (!ChunkFreezer.freezeForCrash(level, ChunkPos.asLong(pos), "scheduled tick of " + state + " at " + pos.toShortString(),
+                    new FreezeIncident.Target("FLUID", BuiltInRegistries.FLUID.getKey(state.getType()).toString(), pos, "scheduled tick"), t)) throw ChunkFreezer.rethrow(t);
         }
     }
 
@@ -75,7 +79,8 @@ public abstract class ChunkFreezeServerLevelMixin {
         try {
             original.call(state, level, pos, random);
         } catch (Throwable t) {
-            if (!ChunkFreezer.freezeForCrash(level, ChunkPos.asLong(pos), "random tick of " + state + " at " + pos.toShortString(), t)) throw ChunkFreezer.rethrow(t);
+            if (!ChunkFreezer.freezeForCrash(level, ChunkPos.asLong(pos), "random tick of " + state + " at " + pos.toShortString(),
+                    new FreezeIncident.Target("BLOCK", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), pos, "random tick"), t)) throw ChunkFreezer.rethrow(t);
         }
     }
 
@@ -86,7 +91,8 @@ public abstract class ChunkFreezeServerLevelMixin {
         try {
             original.call(state, level, pos, random);
         } catch (Throwable t) {
-            if (!ChunkFreezer.freezeForCrash(level, ChunkPos.asLong(pos), "random tick of " + state + " at " + pos.toShortString(), t)) throw ChunkFreezer.rethrow(t);
+            if (!ChunkFreezer.freezeForCrash(level, ChunkPos.asLong(pos), "random tick of " + state + " at " + pos.toShortString(),
+                    new FreezeIncident.Target("FLUID", BuiltInRegistries.FLUID.getKey(state.getType()).toString(), pos, "random tick"), t)) throw ChunkFreezer.rethrow(t);
         }
     }
 }

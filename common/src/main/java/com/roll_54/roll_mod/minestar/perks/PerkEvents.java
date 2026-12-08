@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * Keeps {@code /fly} and {@code /heal} whole across the three moments that would otherwise lose
@@ -21,7 +22,18 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 @EventBusSubscriber(modid = RollMod.MODID)
 public final class PerkEvents {
 
+    /** How often flying players are checked against their rank (ticks): a timed node expires silently. */
+    private static final int FLY_RECHECK_TICKS = 100;
+
     private PerkEvents() {}
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (event.getServer().getTickCount() % FLY_RECHECK_TICKS != 0) return;
+        for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+            FlyService.recheck(player);
+        }
+    }
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {

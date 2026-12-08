@@ -36,7 +36,9 @@ import java.util.List;
  * <p>The chat's GIF viewer: clicking a {@code [GIF]} link opens a small animated preview over the
  * chat, bottom right, with "open in browser" and close. The player's own game fetches the GIF, only
  * on that click (a Tenor/Giphy page link is resolved to its .gif through the page's og:image); sites
- * that refuse it show a note and keep the browser button. Esc, ✕ or a click outside closes it.
+ * that refuse it show a note and keep the browser button. Esc, ✕ or a click outside closes it. The
+ * title bar drags the window anywhere on the chat screen; where it was left is kept for the next GIF
+ * this session (kept inside the screen when the window or the screen changes size).
  */
 @OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(modid = RollMod.MODID, value = Dist.CLIENT)
@@ -64,6 +66,12 @@ public final class GifViewer {
     private static DynamicTexture texture;
     /** Bumped on every open/close: a download finishing late for an older GIF is dropped. */
     private static int generation;
+    /** Top-left corner the player dragged the window to; {@code null} until dragged (bottom right). */
+    @Nullable
+    private static int[] placed;
+    /** Whether the title bar is held, and where in the window it was grabbed. */
+    private static boolean dragging;
+    private static int grabX, grabY;
 
     private GifViewer() {}
 
@@ -93,6 +101,7 @@ public final class GifViewer {
     public static void close() {
         generation++;
         url = null;
+        dragging = false;
         frames.forEach(NativeImage::close);
         frames = List.of();
         delays = List.of();
@@ -120,7 +129,7 @@ public final class GifViewer {
         status = Status.READY;
     }
 
-    /** Panel {x0, y0, x1, y1}: above the chat input on the right. */
+    /** Panel {x0, y0, x1, y1}: where it was dragged, else above the chat input on the right; always on screen. */
     private static int[] panel(int screenWidth, int screenHeight) {
         int width = VIEW_SIDE;
         int height;
@@ -132,9 +141,17 @@ public final class GifViewer {
         } else {
             height = 40;
         }
-        int x1 = screenWidth - 4;
-        int y1 = screenHeight - 18;
-        return new int[]{x1 - width - 4, y1 - height - 4 - TITLE, x1, y1};
+        int w = width + 4;
+        int h = height + 4 + TITLE;
+        int x0, y0;
+        if (placed == null) {
+            x0 = screenWidth - 4 - w;
+            y0 = screenHeight - 18 - h;
+        } else {
+            x0 = Math.max(0, Math.min(placed[0], screenWidth - w));
+            y0 = Math.max(0, Math.min(placed[1], screenHeight - h));
+        }
+        return new int[]{x0, y0, x0 + w, y0 + h};
     }
 
     /* ------------------------------------------------- events ------------------------------------------------- */
@@ -155,6 +172,8 @@ public final class GifViewer {
         int closeX = p[2] - 12;
         boolean overOpen = over(mouseX, mouseY, openX, p[1], closeX - 2, p[1] + TITLE);
         boolean overClose = over(mouseX, mouseY, closeX, p[1], p[2], p[1] + TITLE);
+        if (dragging || over(mouseX, mouseY, p[0], p[1], openX, p[1] + TITLE))
+            graphics.fill(p[0] + 1, p[1] + 1, p[2] - 1, p[1] + TITLE, 0x30FFFFFF);
         graphics.drawString(font, "↗", openX + 6, p[1] + 2, overOpen ? 0xFFFFFFFF : 0xFFA0A0A0, false);
         graphics.drawString(font, "✕", closeX + 2, p[1] + 2, overClose ? 0xFFFF6060 : 0xFFA0A0A0, false);
         int top = p[1] + TITLE;
@@ -199,6 +218,13 @@ public final class GifViewer {
                 event.setCanceled(true);
                 return;
             }
+            if (over(mouseX, mouseY, p[0], p[1], p[2] - 34, p[1] + TITLE)) {
+                dragging = true;
+                grabX = (int) mouseX - p[0];
+                grabY = (int) mouseY - p[1];
+                event.setCanceled(true);
+                return;
+            }
             if (over(mouseX, mouseY, p[0], p[1], p[2], p[3])) {
                 event.setCanceled(true);
                 return;
@@ -209,6 +235,26 @@ public final class GifViewer {
         ClickEvent click = style == null ? null : style.getClickEvent();
         if (click != null && click.getAction() == ClickEvent.Action.OPEN_URL && ChatLinks.isGif(click.getValue())) {
             open(click.getValue());
+            event.setCanceled(true);
+        }
+    }
+
+    /** Moves the window with the held title bar. */
+    @SubscribeEvent
+    public static void onDrag(ScreenEvent.MouseDragged.Pre event) {
+        if (!dragging || url == null || !(event.getScreen() instanceof ChatScreen screen)) return;
+        int[] p = panel(screen.width, screen.height);
+        int w = p[2] - p[0], h = p[3] - p[1];
+        int x0 = (int) event.getMouseX() - grabX;
+        int y0 = (int) event.getMouseY() - grabY;
+        placed = new int[]{Math.max(0, Math.min(x0, screen.width - w)), Math.max(0, Math.min(y0, screen.height - h))};
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onRelease(ScreenEvent.MouseButtonReleased.Pre event) {
+        if (dragging && event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            dragging = false;
             event.setCanceled(true);
         }
     }

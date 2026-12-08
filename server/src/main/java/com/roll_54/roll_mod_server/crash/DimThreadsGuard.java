@@ -17,6 +17,7 @@ public final class DimThreadsGuard {
 
     public static void register() {
         DimThreadsApi.setLevelTickExceptionHandler((level, phase, throwable) ->
-                CrashReporter.report(level.getServer(), throwable));
+                CrashReporter.reportGuarded(level.getServer(), throwable,
+                        "level tick (" + phase + ") in " + level.dimension().location()));
     }
 }
