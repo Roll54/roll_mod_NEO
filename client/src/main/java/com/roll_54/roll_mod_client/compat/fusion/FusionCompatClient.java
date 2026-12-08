@@ -23,6 +23,11 @@ public final class FusionCompatClient {
             ResourceLocation.fromNamespaceAndPath("mi_ct", "machine_casing"),
             MachineCasingConnectionPredicate.SERIALIZER
         );
+        // Placed casing blocks join only the machines whose casing is made of that block.
+        FusionConnectionPredicateRegistry.registerConnectionPredicate(
+            ResourceLocation.fromNamespaceAndPath("mi_ct", "machine_of_casing_block"),
+            MachineOfCasingBlockConnectionPredicate.SERIALIZER
+        );
         FusionBlockStateModelPredicateRegistry.registerBlockStateModelPredicate(
             ResourceLocation.fromNamespaceAndPath("mi_ct", "is_framed_block"),
             IsFramedBlockModelPredicate.SERIALIZER

@@ -51,6 +51,7 @@ public final class MiCasingConnectedTextures {
     );
 
     private static final ResourceLocation MI_MACHINE_PREDICATE = ResourceLocation.fromNamespaceAndPath("mi_ct", "is_mi_machine");
+    private static final ResourceLocation MACHINE_OF_CASING_BLOCK_PREDICATE = ResourceLocation.fromNamespaceAndPath("mi_ct", "machine_of_casing_block");
     private static final ResourceLocation MACHINE_CASING_PREDICATE = ResourceLocation.fromNamespaceAndPath("mi_ct", "machine_casing");
 
     private static Set<ResourceLocation> casings;
@@ -159,8 +160,10 @@ public final class MiCasingConnectedTextures {
         sameBlock.addProperty("block", block.toString());
         if(machineFace)
             return sameBlock;
+        // Only machines showing a casing made of this block: a heatproof casing never joins a bronze hatch.
         JsonObject machine = new JsonObject();
-        machine.addProperty("type", MI_MACHINE_PREDICATE.toString());
+        machine.addProperty("type", MACHINE_OF_CASING_BLOCK_PREDICATE.toString());
+        machine.addProperty("block", block.toString());
         JsonArray array = new JsonArray();
         array.add(sameBlock);
         array.add(machine);
