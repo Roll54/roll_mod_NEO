@@ -37,9 +37,6 @@ public final class RollModServer {
                 RollMod.LOGGER.info("[{}] DimThreads crash guard not available: {}", MODID, e.toString());
             }
         }
-        // The moderation tab's Frozen chunks mode (in :common) reads and unfreezes through this.
-        com.roll_54.roll_mod.minestar.staff.FrozenChunksBridge.provider =
-                new com.roll_54.roll_mod_server.crash.FrozenChunksProvider();
         RollMod.LOGGER.info("[{}] init complete.", MODID);
     }
 

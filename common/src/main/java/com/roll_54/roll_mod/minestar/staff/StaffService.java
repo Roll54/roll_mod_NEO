@@ -10,7 +10,6 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -67,42 +66,6 @@ public final class StaffService {
                 sendCommands(player);
                 player.sendSystemMessage(Component.translatable("msg.roll_mod.staff.commands.saved",
                         OpOnlyCommands.names().size()).withStyle(ChatFormatting.GREEN));
-            }
-            case "frozen/get" -> {
-                if (ModerationPermissions.canBan(player)) sendFrozen(player);
-            }
-            case "frozen/unfreeze", "frozen/unfreeze_all", "frozen/tp" -> {
-                if (!ModerationPermissions.canBan(player)) return;
-                FrozenChunksBridge.Provider frozen = FrozenChunksBridge.provider;
-                if (frozen == null) return;
-                if (action.equals("frozen/unfreeze_all")) {
-                    int count = frozen.unfreezeAll();
-                    player.sendSystemMessage(Component.translatable("msg.roll_mod.staff.frozen.unfrozen_all", count)
-                            .withStyle(ChatFormatting.GREEN));
-                } else {
-                    net.minecraft.resources.ResourceLocation dim = net.minecraft.resources.ResourceLocation.tryParse(
-                            args.getString("dim"));
-                    ServerLevel level = dim == null ? null : server.getLevel(net.minecraft.resources.ResourceKey.create(
-                            net.minecraft.core.registries.Registries.DIMENSION, dim));
-                    if (level == null) return;
-                    int cx = args.getInt("x");
-                    int cz = args.getInt("z");
-                    if (action.equals("frozen/unfreeze")) {
-                        if (frozen.unfreeze(level, net.minecraft.world.level.ChunkPos.asLong(cx, cz))) {
-                            player.sendSystemMessage(Component.translatable("msg.roll_mod.staff.frozen.unfrozen",
-                                    cx, cz, dim.toString()).withStyle(ChatFormatting.GREEN));
-                        }
-                    } else {
-                        // To the middle of the chunk, on its surface.
-                        int x = (cx << 4) + 8;
-                        int z = (cz << 4) + 8;
-                        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z);
-                        player.teleportTo(level, x + 0.5, y, z + 0.5, java.util.Set.of(), player.getYRot(),
-                                player.getXRot());
-                        return;
-                    }
-                }
-                sendFrozen(player);
             }
             case "polls/get" -> sendPolls(player);
             case "polls/create" -> {
@@ -220,15 +183,6 @@ public final class StaffService {
 
     public static String kindKey(StaffBoard.TicketKind kind) {
         return "gui.roll_mod.tickets.kind." + kind.name().toLowerCase(java.util.Locale.ROOT);
-    }
-
-    /** The frozen chunks, and whether this server has the freezer at all. */
-    private static void sendFrozen(ServerPlayer player) {
-        CompoundTag tag = new CompoundTag();
-        FrozenChunksBridge.Provider frozen = FrozenChunksBridge.provider;
-        tag.putBoolean("available", frozen != null);
-        tag.put("chunks", frozen == null ? new ListTag() : frozen.list(player.server));
-        PacketDistributor.sendToPlayer(player, new StaffPackets.Data("frozen", tag));
     }
 
     private static void sendCommands(ServerPlayer player) {

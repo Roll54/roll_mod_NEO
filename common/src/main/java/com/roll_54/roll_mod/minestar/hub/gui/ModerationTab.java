@@ -128,10 +128,7 @@ public final class ModerationTab {
             "gui.roll_mod.hub.moderation.mode.tickets",
             "gui.roll_mod.hub.moderation.mode.battlepass",
             "gui.roll_mod.hub.moderation.mode.dailies",
-            "gui.roll_mod.hub.moderation.mode.tasks",
-            "gui.roll_mod.hub.moderation.mode.frozen"};
-    /** Chunks the server's freezer stopped (crashes, overloads, staff pauses): see FrozenChunksPanel. */
-    private static final int MODE_FROZEN = 12;
+            "gui.roll_mod.hub.moderation.mode.tasks"};
     private static final int MODE_W = 110;
 
     /** The player list's presence filter, cycled by its button. */
@@ -357,10 +354,8 @@ public final class ModerationTab {
         DailyRewardsAdminPanel dailies = new DailyRewardsAdminPanel(dailiesPane, player.level().isClientSide());
         UIElement tasksPane = pane();
         TasksAdminPanel tasks = new TasksAdminPanel(tasksPane, player.level().isClientSide());
-        UIElement frozenPane = pane();
-        FrozenChunksPanel frozen = new FrozenChunksPanel(frozenPane, player.level().isClientSide());
         stack.addChildren(playerPane, warpPane, composer.pane, kitPane, deathPane, settingsPane,
-                commandsPane, pollsPane, ticketsPane, battlePassPane, dailiesPane, tasksPane, frozenPane);
+                commandsPane, pollsPane, ticketsPane, battlePassPane, dailiesPane, tasksPane);
 
         right.addChildren(modeRow, stack);
 
@@ -484,7 +479,6 @@ public final class ModerationTab {
             if (!ClientModerationCache.MAY_BAN && mode[0] == MODE_COMMANDS) mode[0] = MODE_PLAYERS;
             if (!ClientModerationCache.MAY_BAN && mode[0] == MODE_BATTLEPASS) mode[0] = MODE_PLAYERS;
             if (!ClientModerationCache.MAY_BAN && mode[0] == MODE_DAILIES) mode[0] = MODE_PLAYERS;
-            if (!ClientModerationCache.MAY_BAN && mode[0] == MODE_FROZEN) mode[0] = MODE_PLAYERS;
             // A mode that gained or lost its "!" is drawn again (the candidates are built once, when set).
             int pendingNow = pendingModes();
             if (pendingNow != pendingShown[0]) {
@@ -535,8 +529,6 @@ public final class ModerationTab {
                 show(commandsPane, mode[0] == MODE_COMMANDS);
                 show(pollsPane, mode[0] == MODE_POLLS);
                 show(ticketsPane, mode[0] == MODE_TICKETS);
-                show(frozenPane, mode[0] == MODE_FROZEN);
-                if (mode[0] == MODE_FROZEN) frozen.enter();
                 show(battlePassPane, mode[0] == MODE_BATTLEPASS);
                 if (mode[0] == MODE_BATTLEPASS) battlePass.enter();
                 shownPage[0] = -1; // the tasks mode's page is (re)shown below
@@ -549,7 +541,6 @@ public final class ModerationTab {
             composer.tick(mode[0] == MODE_LETTERS);
             if (mode[0] == MODE_KITS) kits.tick();
             staffPanels.tick(mode[0] == MODE_COMMANDS, mode[0] == MODE_POLLS, mode[0] == MODE_TICKETS);
-            if (mode[0] == MODE_FROZEN) frozen.tick();
             // The battle pass: its page buttons, undo / redo, and the panel.
             boolean bpMode = mode[0] == MODE_BATTLEPASS;
             if (battlePassSwitch.isDisplayed() != bpMode) battlePassSwitch.setDisplay(bpMode);
@@ -741,8 +732,6 @@ public final class ModerationTab {
         if (ClientModerationCache.MAY_BAN) out.add(MODE_DAILIES);
         out.add(MODE_POLLS);
         out.add(MODE_TICKETS);
-        // Unfreezing a chunk is an operator's call, like the command blocker.
-        if (ClientModerationCache.MAY_BAN) out.add(MODE_FROZEN);
         return out;
     }
 
