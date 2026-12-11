@@ -137,9 +137,9 @@ public final class ItemGroups {
 
     private enum Category { DEPRECATED, VENDING, ORES, ADDONS, CROPS, TOOLS_ARMOR, FOOD, CRAFTING, MAIN }
 
-    /** Packages of other mods whose item types make an item an add-on item (Ad Astra gas tanks, cyberware). */
+    /** Packages of other mods whose item types make an item an add-on item (Ad Astra gas tanks, cyberware, Tide rods and hooks). */
     private static final List<String> ADDON_PACKAGES = List.of(
-            "earth.terrarium.adastra.", "com.perigrine3.createcybernetics.", "com.agricraft.");
+            "earth.terrarium.adastra.", "com.perigrine3.createcybernetics.", "com.agricraft.", "com.li64.tide.");
 
     private static Map<Item, Category> categories;
 

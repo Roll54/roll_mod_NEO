@@ -68,6 +68,12 @@ public class SculkRegenerationUnitItem extends Item implements ICyberwareItem {
         return 1000;
     }
 
+    /** Listed in Create Cybernetics' toggle wheel: switching it on starts the regeneration burst. */
+    @Override
+    public boolean isToggleableByWheel(ItemStack installedStack, CyberwareSlot slot) {
+        return true;
+    }
+
     @Override
     public void onInstalled(LivingEntity entity) {
         CyberwareAttributeHelper.applyModifier(entity, HEALTH_MODIFIER);

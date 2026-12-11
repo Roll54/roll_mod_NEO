@@ -75,6 +75,13 @@ neoForge {
     }
 }
 
+// RunGameTask is a JavaExec that leaves stdin empty, so the dev server's console took no commands, whether run from
+// a terminal or from IntelliJ's Gradle runner (which forwards its console input to the build's System.in).
+// Hand that stdin to the server so commands typed in the run console reach it.
+tasks.named('runServer') {
+    standardInput = System.in
+}
+
 dependencies {
     implementation project(':common')
 

@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.roll_54.roll_mod.compat.createcybernetics.sculk.SculkRegenConstants;
 import java.util.Random;
 import java.util.UUID;
 
@@ -25,8 +26,10 @@ import java.util.UUID;
  * seed (plus a little seeded jitter). Coverage N% keeps the first N% of that order, so the pattern
  * never changes between hits and only grows outward from the seeds as coverage rises.
  *
- * <p>A hit plays the strip's animation once, up to its last frame that holds sculk (the strip ends on
- * empty frames meant for looping), then the sculk dissolves {@link #DISSOLVE_PIXELS_PER_TICK} pixels
+ * <p>A hit plays the strip's animation once (a hit stacking onto sculk still showing animates only
+ * the pixels it adds), up to its last frame that holds sculk (the strip ends on
+ * empty frames meant for looping), holds until {@link SculkRegenConstants#OVERLAY_HOLD_TICKS} after
+ * the hit, then the sculk dissolves {@link #DISSOLVE_PIXELS_PER_TICK} pixels
  * a tick in a seeded random order, so it thins out sparsely instead of vanishing at once.
  */
 final class SculkOverlayTextures {
@@ -54,7 +57,12 @@ final class SculkOverlayTextures {
         final int[] order;
         /** Per covered pixel (same index as {@link #order}): when, 0..1 into the dissolve, it vanishes. */
         final float[] vanishAt;
-        int frame = -1;
+        /** Per pixel (same index as {@link #order}): game time its animation started. */
+        final long[] startTick;
+        /** The hit {@link #startTick} was last updated for, and how many pixels were covered then. */
+        long seenHit = Long.MIN_VALUE;
+        int seenCovered;
+        long drawnAt = Long.MIN_VALUE;
         int covered = -1;
         int removed = -1;
 
@@ -63,6 +71,7 @@ final class SculkOverlayTextures {
             this.id = id;
             this.order = order;
             this.vanishAt = vanishAt;
+            this.startTick = new long[order.length];
         }
     }
 
@@ -85,23 +94,42 @@ final class SculkOverlayTextures {
             ENTRIES.put(key, entry);
         }
 
-        // Timed from the hit itself (server game time, synced): the animation plays once from the
-        // hit, then the sculk breaks up, scattered pixel by pixel, until the skin is bare again.
+        // Timed from the hits themselves (server game time, synced). A hit that stacks onto sculk still
+        // showing animates only the pixels it adds; the ones already there keep their frame. After the
+        // hold the sculk breaks up, scattered pixel by pixel, until the skin is bare again.
         int frames = SHOWN_FRAMES.getOrDefault(sourceId, Math.max(1, source.getHeight() / SIZE));
+        long animTicks = (long) frames * FRAME_TIME;
         long elapsed = Math.max(0, gameTime - lastHitTick);
-        int frame = (int) Math.min(frames - 1, elapsed / FRAME_TIME);
-        long afterAnimation = Math.max(0, elapsed - (long) frames * FRAME_TIME);
         int covered = Math.round(Math.min(100F, coverage) / 100F * entry.order.length);
-        int removed = (int) Math.min(covered, afterAnimation * DISSOLVE_PIXELS_PER_TICK);
+        if (lastHitTick != entry.seenHit) {
+            boolean stacking = entry.seenHit != Long.MIN_VALUE
+                    && entry.covered > 0 && entry.removed < entry.covered
+                    && lastHitTick - entry.seenHit <= SculkRegenConstants.OVERLAY_HOLD_TICKS
+                    && covered >= entry.seenCovered;
+            int from = stacking ? entry.seenCovered : 0;
+            for (int i = from; i < covered; i++) entry.startTick[i] = lastHitTick;
+            entry.seenHit = lastHitTick;
+            entry.seenCovered = covered;
+            entry.drawnAt = Long.MIN_VALUE;
+        } else if (covered > entry.seenCovered) {
+            for (int i = entry.seenCovered; i < covered; i++) entry.startTick[i] = lastHitTick;
+            entry.seenCovered = covered;
+        }
+        // Held whole for OVERLAY_HOLD_TICKS after the last hit (or until its animation ends, if longer).
+        long holdEnd = Math.max(animTicks, SculkRegenConstants.OVERLAY_HOLD_TICKS);
+        long afterHold = Math.max(0, elapsed - holdEnd);
+        int removed = (int) Math.min(covered, afterHold * DISSOLVE_PIXELS_PER_TICK);
         if (removed >= covered) return null;
-        if (frame != entry.frame || covered != entry.covered || removed != entry.removed) {
+        boolean animating = elapsed < animTicks;
+        if (covered != entry.covered || removed != entry.removed || (animating && gameTime != entry.drawnAt)
+                || entry.drawnAt == Long.MIN_VALUE) {
             // The first `removed` covered pixels in this player's vanishing order are gone.
             boolean[] gone = new boolean[covered];
             if (removed > 0) {
                 Integer[] byVanish = new Integer[covered];
                 for (int i = 0; i < covered; i++) byVanish[i] = i;
                 final float[] at = entry.vanishAt;
-                Arrays.sort(byVanish, (a, b) -> Float.compare(at[a], at[b]));
+                Arrays.sort(byVanish, (x, y) -> Float.compare(at[x], at[y]));
                 for (int i = 0; i < removed; i++) gone[byVanish[i]] = true;
             }
             NativeImage pixels = entry.texture.getPixels();
@@ -112,10 +140,11 @@ final class SculkOverlayTextures {
                 int p = entry.order[i];
                 int x = p % SIZE;
                 int y = p / SIZE;
+                int frame = (int) Math.min(frames - 1, Math.max(0, gameTime - entry.startTick[i]) / FRAME_TIME);
                 pixels.setPixelRGBA(x, y, source.getPixelRGBA(x, frame * SIZE + y));
             }
             entry.texture.upload();
-            entry.frame = frame;
+            entry.drawnAt = gameTime;
             entry.covered = covered;
             entry.removed = removed;
         }

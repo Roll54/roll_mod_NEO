@@ -38,7 +38,7 @@ public abstract class AnvilTooExpensiveLabelMixin {
             at = @At(
                     value = "FIELD",
                     target = "Lnet/minecraft/world/entity/player/Abilities;instabuild:Z",
-                    opcode = org.objectweb.asm.Opcodes.GETFIELD
+                    opcode = org.objectweb.asm.Opcodes. GETFIELD
             )
     )
     private boolean roll_mod$hideTooExpensiveLabel(boolean instabuild) {
