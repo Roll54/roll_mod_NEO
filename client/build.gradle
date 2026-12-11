@@ -30,7 +30,7 @@ neoForge {
             programArgument 'TestPlayer'
             jvmArgument '-Xmx4G'
             // Holds the roll_mod loading screen this long before mods load, to look at it. 0 or remove for none.
-            systemProperty 'roll_mod.loadingHoldSeconds', '120'
+            systemProperty 'roll_mod.loadingHoldSeconds', '0'
         }
         // A second client, for everything that needs two players on the dev server at once: seeing
         // someone else's warp and paying its price, buying another player's auction listing, and

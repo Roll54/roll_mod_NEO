@@ -31,7 +31,7 @@ public class MinecraftServerCrashGuardMixin {
         try {
             original.call(instance, hasTimeLeft);
         } catch (Throwable t) {
-            CrashReporter.report(instance, t);
+            CrashReporter.reportGuarded(instance, t, "server tick");
         }
     }
 }

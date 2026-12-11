@@ -2364,6 +2364,8 @@ public class ItemRegistry {
                                 tooltipComponents.add(Component.translatable(
                                         "tooltip.roll_mod.heartupgrade_sculk_regeneration.desc.2").withStyle(ChatFormatting.GRAY));
                                 tooltipComponents.add(Component.translatable(
+                                        "tooltip.roll_mod.heartupgrade_sculk_regeneration.desc.3").withStyle(ChatFormatting.GRAY));
+                                tooltipComponents.add(Component.translatable(
                                         "tooltip.createcybernetics.humanity", getHumanityCost()).withStyle(ChatFormatting.GOLD));
                             } else {
                                 tooltipComponents.add(Component.translatable("tooltip.createcybernetics.hold_shift_down"));

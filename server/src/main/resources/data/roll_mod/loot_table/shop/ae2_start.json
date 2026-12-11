@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "minecraft:blue_shulker_box",
+          "name": "minecraft:light_blue_shulker_box",
           "functions": [
             {
               "function": "minecraft:set_components",
@@ -73,6 +73,13 @@
                     "slot": 8,
                     "item": {
                       "id": "ae2:fluid_storage_cell_1k",
+                      "count": 1
+                    }
+                  },
+                  {
+                    "slot": 9,
+                    "item": {
+                      "id": "ae2_inventory_connector:me_inventory_connector",
                       "count": 1
                     }
                   }

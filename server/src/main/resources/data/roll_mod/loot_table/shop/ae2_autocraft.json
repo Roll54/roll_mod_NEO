@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "minecraft:blue_shulker_box",
+          "name": "minecraft:yellow_shulker_box",
           "functions": [
             {
               "function": "minecraft:set_components",

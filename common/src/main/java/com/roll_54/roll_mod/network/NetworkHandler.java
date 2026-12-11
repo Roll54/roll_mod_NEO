@@ -473,6 +473,11 @@ public class NetworkHandler {
                 com.roll_54.roll_mod.network.packet.StaffPackets.Data.STREAM_CODEC,
                 com.roll_54.roll_mod.network.packet.StaffPackets.Data::handle
         );
+        registrar.playToClient(
+                com.roll_54.roll_mod.network.packet.FreezeIncidentPacket.TYPE,
+                com.roll_54.roll_mod.network.packet.FreezeIncidentPacket.STREAM_CODEC,
+                com.roll_54.roll_mod.network.packet.FreezeIncidentPacket::handle
+        );
         registrar.playToServer(
                 DeathLogPackets.Request.TYPE,
                 DeathLogPackets.Request.STREAM_CODEC,

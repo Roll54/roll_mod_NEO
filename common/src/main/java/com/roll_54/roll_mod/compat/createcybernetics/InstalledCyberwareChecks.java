@@ -39,4 +39,24 @@ public final class InstalledCyberwareChecks {
         }
         return false;
     }
+
+    /** Where an installed implant sits: its slot and index in that slot. */
+    public record Location(CyberwareSlot slot, int index) {}
+
+    /** The first installed copy of {@code item}, enabled or not; null when none is installed. */
+    public static Location find(Player player, Item item) {
+        PlayerCyberwareData data = player.getData(ModAttachments.CYBERWARE);
+        if (data == null) return null;
+        for (Map.Entry<CyberwareSlot, InstalledCyberware[]> entry : data.getAll().entrySet()) {
+            InstalledCyberware[] installed = entry.getValue();
+            if (installed == null) continue;
+            for (int i = 0; i < installed.length; i++) {
+                InstalledCyberware cw = installed[i];
+                if (cw == null) continue;
+                ItemStack stack = cw.getItem();
+                if (stack != null && !stack.isEmpty() && stack.is(item)) return new Location(entry.getKey(), i);
+            }
+        }
+        return null;
+    }
 }

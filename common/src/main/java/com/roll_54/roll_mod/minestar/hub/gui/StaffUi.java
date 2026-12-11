@@ -30,20 +30,23 @@ final class StaffUi {
     static final int ROW_H = 16;
     static final int COLOR_ROW = 0x30FFFFFF;
     static final int COLOR_ROW_SELECTED = 0x60FFFFFF;
+    /** Muted text on the hub's dark panels: light grey, never ChatFormatting.GRAY (grey on grey). */
+    static final net.minecraft.network.chat.Style MUTED = net.minecraft.network.chat.Style.EMPTY.withColor(0xD8D8D8);
     static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     private StaffUi() {}
 
+    /** Wrapping text as tall as its lines; it never shrinks, or flex squeezes its lines over the next element. */
     static Label text(Component text) {
         Label label = new Label();
         label.setText(text);
-        label.layout(l -> l.widthPercent(100));
+        label.layout(l -> l.widthPercent(100).flexShrink(0));
         label.textStyle(t -> t.textWrap(TextWrap.WRAP).adaptiveHeight(true));
         return label;
     }
 
     static Label dim(String key, Object... args) {
-        return text(Component.translatable(key, args).withStyle(ChatFormatting.GRAY));
+        return text(Component.translatable(key, args).withStyle(MUTED));
     }
 
     /** A label over a field: 3px clear of the box above and of the field under it. */
@@ -92,8 +95,32 @@ final class StaffUi {
         return row;
     }
 
+    /**
+     * A themed vertical list. Its items never shrink: the scroller's content column is as tall as the viewport, and an
+     * LdLib element clips by default, which in flex makes its minimum height 0. So once the items outgrow the
+     * viewport, flex squeezed every item to fit, the tallest labels (a 3-line title) the most, and the line under
+     * them drew over them. Kept at their own height, they overflow the column instead, which is what scrolls.
+     */
     static ScrollerView scroller() {
-        ScrollerView scroller = new ScrollerView();
+        ScrollerView scroller = new ScrollerView() {
+            @Override
+            public ScrollerView addScrollViewChildAt(@org.jetbrains.annotations.Nullable UIElement child, int index) {
+                if (child != null) child.layout(l -> l.flexShrink(0));
+                return super.addScrollViewChildAt(child, index);
+            }
+
+            @Override
+            public ScrollerView addScrollViewChild(@org.jetbrains.annotations.Nullable UIElement child) {
+                if (child != null) child.layout(l -> l.flexShrink(0));
+                return super.addScrollViewChild(child);
+            }
+
+            @Override
+            public ScrollerView addScrollViewChildren(UIElement... children) {
+                for (UIElement child : children) child.layout(l -> l.flexShrink(0));
+                return super.addScrollViewChildren(children);
+            }
+        };
         // 7px: the themed frames are up to 4px thick, and text keeps 3px clear of them.
         scroller.viewPort(v -> v.layout(l -> l.paddingAll(7)));
         scroller.layout(l -> l.widthPercent(100).flexBasis(0).flexGrow(1));
@@ -185,7 +212,7 @@ final class StaffUi {
             name.layout(l -> l.flexBasis(0).flexGrow(1).height(ROW_H));
             name.textStyle(t -> t.textAlignVertical(Vertical.CENTER));
             Label count = new Label();
-            count.setText(Component.literal(votes + " · " + Math.round(share * 100) + "%").withStyle(ChatFormatting.GRAY));
+            count.setText(Component.literal(votes + " · " + Math.round(share * 100) + "%").withStyle(MUTED));
             count.layout(l -> l.height(ROW_H).flexShrink(0));
             count.textStyle(t -> t.textAlignVertical(Vertical.CENTER).adaptiveWidth(true));
             answer.addChildren(name, count);
@@ -223,11 +250,11 @@ final class StaffUi {
     static Component status(String status) {
         ChatFormatting colour = switch (status) {
             case "ANSWERED" -> ChatFormatting.GREEN;
-            case "CLOSED" -> ChatFormatting.GRAY;
+            case "CLOSED" -> null;
             default -> ChatFormatting.YELLOW;
         };
-        return Component.translatable("gui.roll_mod.tickets.status." + status.toLowerCase(java.util.Locale.ROOT))
-                .withStyle(colour);
+        Component text = Component.translatable("gui.roll_mod.tickets.status." + status.toLowerCase(java.util.Locale.ROOT));
+        return colour == null ? text.copy().withStyle(MUTED) : text.copy().withStyle(colour);
     }
 
     static Component kind(String kind) {
@@ -240,7 +267,7 @@ final class StaffUi {
         into.addChild(text(Component.empty().append(kind(t.getString("kind"))).append(" · ")
                 .append(Component.literal(t.getString("title")).withStyle(ChatFormatting.WHITE))));
         into.addChild(text(Component.translatable("gui.roll_mod.tickets.meta", t.getString("author"),
-                date(t.getLong("created"))).withStyle(ChatFormatting.GRAY).append(" · ").append(status(t.getString("status")))));
+                date(t.getLong("created"))).withStyle(MUTED).append(" · ").append(status(t.getString("status")))));
         Label body = text(Component.literal(t.getString("body")));
         body.layout(l -> l.marginTop(4));
         into.addChild(body);

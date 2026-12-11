@@ -15,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -172,7 +173,7 @@ final class StaffModerationPanels {
                 .widthPercent(100).gapColumn(3).gapRow(3).marginTop(3));
         for (String name : opOnly) {
             Component caption = Component.literal("/" + name + " ✕")
-                    .withStyle(roots.contains(name) ? ChatFormatting.WHITE : ChatFormatting.GRAY);
+                    .withStyle(roots.contains(name) ? Style.EMPTY.withColor(ChatFormatting.WHITE) : StaffUi.MUTED.withItalic(true));
             int width = (name.length() + 3) * 6 + 12;
             chips.addChild(StaffUi.button(caption, width, () -> {
                 opOnly.remove(name);
@@ -250,7 +251,7 @@ final class StaffModerationPanels {
                         new ColorRectTexture(id.equals(selectedTicket) ? StaffUi.COLOR_ROW_SELECTED : StaffUi.COLOR_ROW))));
                 row.addChild(StaffUi.text(Component.empty().append(StaffUi.kind(t.getString("kind"))).append(" ")
                         .append(Component.literal(t.getString("title")).withStyle(ChatFormatting.WHITE))));
-                row.addChild(StaffUi.text(Component.literal(t.getString("author") + " · ").withStyle(ChatFormatting.GRAY)
+                row.addChild(StaffUi.text(Component.literal(t.getString("author") + " · ").withStyle(StaffUi.MUTED)
                         .append(StaffUi.status(t.getString("status")))));
                 row.addEventListener(UIEvents.MOUSE_DOWN, e -> selectedTicket = id);
                 ticketList.addScrollViewChild(row);

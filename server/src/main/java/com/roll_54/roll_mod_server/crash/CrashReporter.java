@@ -35,6 +35,15 @@ public final class CrashReporter {
      * freezer report from there), so the rate limit is decided atomically and the chat line is sent from the server
      * thread.
      */
+    /**
+     * {@link #report} for a tick guard: the exception is also kept in {@link TickGuardLog} (every occurrence counted,
+     * rate-limited or not) under {@code source}, what was being ticked, so the freeze details screen can list it.
+     */
+    public static void reportGuarded(MinecraftServer server, Throwable t, String source) {
+        TickGuardLog.record(signatureOf(t), source, t);
+        report(server, t);
+    }
+
     public static void report(MinecraftServer server, Throwable t) {
         String signature = signatureOf(t);
         long now = System.currentTimeMillis();

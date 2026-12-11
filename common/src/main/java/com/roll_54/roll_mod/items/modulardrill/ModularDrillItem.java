@@ -61,6 +61,11 @@ public class ModularDrillItem extends DiggerItem implements ISimpleEnergyItem, M
     /** The Meteorite module on a drill: the saber's flat damage, and one level of Fortune as it gives Looting there. */
     public static final double METEORITE_DAMAGE = com.roll_54.roll_mod.items.modularsaber.ModularSaberItem.METEORITE_DAMAGE;
     public static final int METEORITE_FORTUNE = com.roll_54.roll_mod.items.modularsaber.ModularSaberItem.METEORITE_LOOTING;
+    /**
+     * The Meteorite module's flat mining speed on a drill: 1.5× what a Speed II module adds over no module (16 × 2.0 − 16
+     * = +16). Added after the Speed module's multiplier, so it stacks with any Speed tier; the throttle scales it too.
+     */
+    public static final float METEORITE_SPEED = 24.0F;
 
 
     public ModularDrillItem(DrillVoltage voltage, Properties properties) {
@@ -167,8 +172,8 @@ public class ModularDrillItem extends DiggerItem implements ISimpleEnergyItem, M
         if (getStoredEnergy(stack) < DrillModuleHelper.costPerBlock(stack, voltage)) {
             return 1.0F;
         }
-        return speed
-                * ((float) DrillModuleHelper.speedFactor(stack) + baseSpeedBonus())
+        float meteorite = DrillModuleHelper.get(stack).has(ModuleType.METEORITE) ? METEORITE_SPEED : 0.0F;
+        return (speed * ((float) DrillModuleHelper.speedFactor(stack) + baseSpeedBonus()) + meteorite)
                 * (DrillModuleHelper.get(stack).throttle() / 100.0F);
     }
 

@@ -24,15 +24,19 @@ import java.util.List;
 
 /**
  * First-person counterpart to {@link SculkSkinLayer}: draws the same sculk texture over the held arm
- * and sleeve. It is drawn on top of the arm, never instead of it, and also over a cyberware arm that
+ * and sleeve. The vanilla arm is drawn here first (the event fires before it), then the overlay on top, and also over a cyberware arm that
  * {@link CyberwareFirstPersonArmRenderer} has taken over (hence receiving cancelled events, last).
  */
 @EventBusSubscriber(modid = RollModClient.MODID, value = Dist.CLIENT)
 public final class SculkFirstPersonArmRenderer {
     private SculkFirstPersonArmRenderer() {}
 
+    /** Set while we draw the plain arm: NeoForge's renderRight/LeftHand fires this event again. */
+    private static boolean drawingArm;
+
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onRenderArm(RenderArmEvent event) {
+        if (drawingArm) return;
         AbstractClientPlayer player = event.getPlayer();
         if (player == null || player.isInvisible()) return;
 
@@ -42,6 +46,23 @@ public final class SculkFirstPersonArmRenderer {
         EntityRenderer<? super AbstractClientPlayer> renderer =
                 Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player);
         if (!(renderer instanceof PlayerRenderer playerRenderer)) return;
+
+        // The event fires before vanilla draws the arm, and vanilla's arm at the same depth would cover
+        // the overlay. So unless another renderer (the cyberware arm) has already drawn it, draw the
+        // vanilla arm here first and cancel vanilla's.
+        if (!event.isCanceled()) {
+            event.setCanceled(true);
+            drawingArm = true;
+            try {
+                if (event.getArm() == HumanoidArm.RIGHT) {
+                    playerRenderer.renderRightHand(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player);
+                } else {
+                    playerRenderer.renderLeftHand(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player);
+                }
+            } finally {
+                drawingArm = false;
+            }
+        }
 
         PlayerModel<AbstractClientPlayer> model = playerRenderer.getModel();
         BodyRegion region = event.getArm() == HumanoidArm.RIGHT ? BodyRegion.RIGHT_ARM : BodyRegion.LEFT_ARM;

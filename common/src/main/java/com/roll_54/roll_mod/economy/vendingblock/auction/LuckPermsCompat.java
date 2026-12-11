@@ -318,11 +318,18 @@ public final class LuckPermsCompat {
 
   /**
    * Whether the player may use {@code /fly}: the configured group ({@code media} by default, or one inheriting it),
-   * or an operator. Was the {@code FLY_PERMISSION} node.
+   * an operator, or anyone holding {@code rollmod.fly.use} — the node the shop's 30-day flight grants with
+   * {@code permission settemp}, so it lasts exactly as long as LuckPerms keeps it.
    */
   public static boolean canFly(ServerPlayer player) {
     var config = com.roll_54.roll_mod.config.MyConfig.INSTANCE;
-    return inGroup(player, config == null ? "media" : config.back.flyGroup);
+    if (inGroup(player, config == null ? "media" : config.back.flyGroup)) return true;
+    if (!LOADED) return false;
+    try {
+      return Lp.hasPermission(player, FLY_PERMISSION);
+    } catch (Throwable ignored) {
+      return false;
+    }
   }
 
   /** Whether the player may use {@code /heal}. */
